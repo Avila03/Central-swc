@@ -1,0 +1,204 @@
+import { formCaixa } from './caixa.js';
+import { $, ATENDIMENTOS, CANAIS, STATUS, brl, dataBR, dataHoraBR, erro, esc, fmtIn, hoje, num, sb, state, toNum, toast } from './core.js';
+import { nomeItem } from './estoque.js';
+import { renderView } from './shell.js';
+import { bindBusca, bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
+
+export async function carregarAvisos() {
+  const { data, error } = await sb.from('central_avisos_site').select('*').order('pago_em');
+  if (error) throw error;
+  atualizarBadge(data.length);
+  return data;
+}
+
+export function atualizarBadge(n) {
+  document.querySelectorAll('[data-tab=pedidos]').forEach(b => {
+    let el = b.querySelector('.badge');
+    if (!n) { el && el.remove(); return; }
+    if (!el) { el = document.createElement('span'); el.className = 'badge'; b.appendChild(el); }
+    el.textContent = n;
+  });
+}
+
+export const blocoAvisos = (avisos) => !avisos.length ? '' : `
+  <div class="box avisos"><div class="box-head"><h2>Pedidos do site aguardando você <span class="badge">${avisos.length}</span></h2><span class="small mute">Nada foi registrado ainda. Você decide o que fazer.</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pago em</th><th>Pedido</th><th>Cliente</th><th class="hide-m">Peças</th><th class="r">Total</th><th></th></tr></thead><tbody>
+    ${avisos.map(a => `<tr style="cursor:default"><td class="num">${a.pago_em ? dataHoraBR(a.pago_em) : '—'}</td><td class="ouro num">${esc(a.site_ref || '—')}</td>
+      <td><div class="t">${esc(a.cliente_nome || '—')}</div><div class="s">${esc(a.cliente_contato || '')}</div></td>
+      <td class="hide-m s" style="max-width:320px">${esc(a.itens || '')}</td><td class="r num">${brl(a.total)}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button> <button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></td></tr>`).join('')}
+    </tbody></table></div></div>`;
+
+export function bindAvisos(v, avisos) {
+  v.querySelectorAll('[data-aviso-ok]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const { data: pid, error } = await sb.rpc('central_aviso_para_pedido', { p_aviso: b.dataset.avisoOk });
+    if (error) { b.disabled = false; return erro(error); }
+    toast('Pedido registrado. Defina o atendimento.'); await renderView(); formPedido(pid);
+  });
+  v.querySelectorAll('[data-aviso-x]').forEach(b => b.onclick = async () => {
+    const a = avisos.find(x => x.id === b.dataset.avisoX);
+    if (!await confirmar(`Dispensar o aviso do pedido ${a.site_ref || ''} de ${a.cliente_nome || 'cliente'}? Ele some da Central (o pedido no site não muda).`)) return;
+    const { error } = await sb.from('central_avisos_site').delete().eq('id', a.id);
+    if (error) return erro(error);
+    toast('Aviso dispensado'); renderView();
+  });
+}
+
+export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+  <th>Nº</th><th>Cliente</th><th class="hide-m">Data</th><th class="hide-m">Canal</th><th class="hide-m">Peças</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
+  ${lista.map(p => {
+    const pecas = (p.central_pedido_itens || []).map(x => `${num(x.quantidade)}× ${x.descricao}`).join(', ');
+    return `<tr data-pedido="${p.id}"><td class="num ouro">#${p.numero}</td>
+      <td><div class="t">${esc(p.cliente_nome || 'Sem nome')}${p.origem === 'site' ? ' <span class="pill ouro">site</span>' : ''}${p.atendimento && p.atendimento !== 'A definir' ? ` <span class="pill">${esc(p.atendimento)}</span>` : p.origem === 'site' ? ' <span class="pill erro">atendimento a definir</span>' : ''}</div><div class="s hide-d">${dataBR(p.data)} · ${esc(p.canal)}</div></td>
+      <td class="hide-m num">${dataBR(p.data)}</td><td class="hide-m">${esc(p.canal)}</td>
+      <td class="hide-m s" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(pecas)}">${esc(pecas)}</td>
+      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+
+export async function viewPedidos(v) {
+  const [{ data, error }, avisos] = await Promise.all([
+    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
+    carregarAvisos(),
+  ]);
+  if (error) throw error;
+  const filtros = ['Ativos', 'Todos', ...STATUS];
+  const f = state.filtros.pedidos, q = state.busca.toLowerCase();
+  const lista = data.filter(p => (f === 'Todos' || (f === 'Ativos' ? !['Entregue', 'Cancelado'].includes(p.status) : p.status === f)) &&
+    (!q || [p.numero, p.cliente_nome, p.cliente_contato, p.canal, ...(p.central_pedido_itens || []).map(x => x.descricao)].join(' ').toLowerCase().includes(q)));
+  v.innerHTML = `
+    ${pageHead('Site, Instagram, WhatsApp e feiras', 'Pedidos', `<button class="btn primary" id="novo">+ Novo pedido</button>`)}
+    ${blocoAvisos(avisos)}
+    <div class="toolbar">
+      <input class="search" id="busca" placeholder="Buscar nº, cliente, peça…" value="${esc(state.busca)}">
+      <div class="chips">${filtros.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <span class="count">${lista.length} pedidos · ${brl(lista.filter(p => p.status !== 'Cancelado').reduce((s, p) => s + totalPedido(p), 0))}</span>
+    </div>
+    <div class="box">${lista.length ? tabelaPedidos(lista) : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
+  bindHead(v); bindBusca(v, () => viewPedidos(v)); bindAvisos(v, avisos);
+  v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
+  v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
+  $('#novo').onclick = () => formPedido();
+  fab(() => formPedido());
+}
+
+export const totalPedido = (p) => (p.central_pedido_itens || []).reduce((s, x) => s + Number(x.quantidade) * Number(x.preco_unit), 0) + Number(p.frete || 0) - Number(p.desconto || 0);
+
+export const pillStatus = (s) => `<span class="pill ${s === 'Entregue' ? 'ok' : s === 'Cancelado' ? 'erro' : s === 'Aberto' ? '' : 'ouro'}">${esc(s)}</span>`;
+
+export async function formPedido(id = null) {
+  const [ri, rp] = await Promise.all([
+    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,preco_venda,categoria').order('nome').order('cor').order('tamanho'),
+    id ? sb.from('central_pedidos').select('*, central_pedido_itens(*)').eq('id', id).single() : Promise.resolve({ data: null }),
+  ]);
+  if (ri.error) return erro(ri.error); if (rp.error) return erro(rp.error);
+  const itens = ri.data, p = rp.data || { canal: 'Instagram', status: 'Aberto', data: hoje(), frete: 0, desconto: 0, central_pedido_itens: [] };
+  let linhas = (p.central_pedido_itens || []).map(x => ({ item_id: x.item_id || '', descricao: x.descricao, quantidade: x.quantidade, preco_unit: x.preco_unit }));
+  if (!linhas.length) linhas.push({ item_id: '', descricao: '', quantidade: 1, preco_unit: '' });
+  const vendaveis = itens.filter(i => i.categoria === 'Peça pronta').concat(itens.filter(i => i.categoria !== 'Peça pronta'));
+  const optItens = (sel) => `<option value="">Item avulso (sem estoque)</option>` + vendaveis.map(i => `<option value="${i.id}" ${i.id === sel ? 'selected' : ''}>${esc(nomeItem(i))} (${num(i.quantidade)})</option>`).join('');
+
+  const linhaHTML = (l, k) => `<div class="oi" data-k="${k}">
+      <div><select data-c="item_id">${optItens(l.item_id)}</select>
+      <input data-c="descricao" placeholder="Descrição" value="${esc(l.descricao)}" style="margin-top:4px;${l.item_id ? 'display:none' : ''}"></div>
+      <input data-c="quantidade" inputmode="decimal" value="${fmtIn(l.quantidade)}" placeholder="Qtd">
+      <input data-c="preco_unit" inputmode="decimal" value="${fmtIn(l.preco_unit)}" placeholder="R$ un.">
+      <button type="button" data-rm="${k}" aria-label="Remover">×</button></div>`;
+
+  openSheet(`${sheetHead(id ? `Pedido #${p.numero}` : 'Novo pedido')}
+    <form id="f">
+      <div class="grid2">
+        <div class="field"><label>Data</label><input name="data" type="date" value="${p.data}" required></div>
+        <div class="field"><label>Canal</label><select name="canal">${opts(CANAIS, p.canal)}</select></div>
+      </div>
+      ${p.origem === 'site' ? `<p class="small" style="margin-top:-4px"><span class="pill ouro">Pedido do site</span> <span class="mute">${esc(p.site_ref || '')} · valores vieram do checkout; ajuste se precisar.</span></p>` : ''}
+      <div class="grid2">
+        <div class="field"><label>Status</label><select name="status">${opts(STATUS, p.status)}</select></div>
+        <div class="field"><label>Atendimento</label><select name="atendimento">${opts(ATENDIMENTOS, p.atendimento || 'A definir')}</select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Cliente (opcional)</label><input name="cliente_nome" value="${esc(p.cliente_nome)}"></div>
+        <div class="field"><label>Contato (opcional)</label><input name="cliente_contato" value="${esc(p.cliente_contato)}" placeholder="@ ou telefone"></div>
+      </div>
+      <div class="field"><label>Peças</label>
+        <div class="oi small mute" style="margin-bottom:2px"><span>Item</span><span>Qtd</span><span>R$ un.</span><span></span></div>
+        <div id="linhas">${linhas.map(linhaHTML).join('')}</div>
+        <button type="button" class="btn ghost sm" id="add">+ Peça</button>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Frete (R$)</label><input name="frete" inputmode="decimal" value="${fmtIn(p.frete)}"></div>
+        <div class="field"><label>Desconto (R$)</label><input name="desconto" inputmode="decimal" value="${fmtIn(p.desconto)}"></div>
+      </div>
+      <div class="total"><span>Total</span><span id="tot">R$ 0,00</span></div>
+      <div class="field" style="margin-top:12px"><label>Observações</label><textarea name="obs">${esc(p.obs)}</textarea></div>
+      <p class="small mute">Peças ligadas a um item do estoque dão baixa automática. Cancelar o pedido devolve ao estoque.</p>
+      <div class="actions">${id ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
+      ${id ? '<button type="button" class="btn ghost block" id="caixa" style="margin-top:10px">Lançar recebimento no caixa</button>' : ''}
+    </form>`, (el) => {
+    const box = $('#linhas', el);
+    const ler = () => { linhas = [...box.querySelectorAll('.oi')].map(r => ({ item_id: r.querySelector('[data-c=item_id]').value, descricao: r.querySelector('[data-c=descricao]').value, quantidade: r.querySelector('[data-c=quantidade]').value, preco_unit: r.querySelector('[data-c=preco_unit]').value })); };
+    const calc = () => { ler(); const f = $('#f', el); const t = linhas.reduce((s, l) => s + (toNum(l.quantidade) || 0) * (toNum(l.preco_unit) || 0), 0) + (toNum(f.frete.value) || 0) - (toNum(f.desconto.value) || 0); $('#tot', el).textContent = brl(t); return t; };
+    const bind = () => {
+      box.querySelectorAll('.oi').forEach(r => {
+        const sel = r.querySelector('[data-c=item_id]');
+        sel.onchange = () => {
+          const it = itens.find(i => i.id === sel.value);
+          r.querySelector('[data-c=descricao]').style.display = it ? 'none' : '';
+          if (it && it.preco_venda != null && !r.querySelector('[data-c=preco_unit]').value) r.querySelector('[data-c=preco_unit]').value = fmtIn(it.preco_venda);
+          calc();
+        };
+      });
+      box.querySelectorAll('input').forEach(i => i.oninput = calc);
+      box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { ler(); linhas.splice(+b.dataset.rm, 1); box.innerHTML = linhas.map(linhaHTML).join(''); bind(); calc(); });
+    };
+    bind(); calc();
+    $('#f', el).frete.oninput = calc; $('#f', el).desconto.oninput = calc;
+    $('#add', el).onclick = () => { ler(); linhas.push({ item_id: '', descricao: '', quantidade: 1, preco_unit: '' }); box.innerHTML = linhas.map(linhaHTML).join(''); bind(); };
+
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault(); ler();
+      const d = formData(e.target);
+      const validas = linhas.map(l => {
+        const it = itens.find(i => i.id === l.item_id);
+        return { item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0 };
+      }).filter(l => l.descricao && l.quantidade > 0);
+      if (!validas.length) return toast('Adicione pelo menos uma peça');
+      const reg = { data: d.data, canal: d.canal, status: d.status, atendimento: d.atendimento, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
+        frete: toNum(d.frete) ?? 0, desconto: toNum(d.desconto) ?? 0, obs: d.obs.trim() || null };
+      const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        let pid = id;
+        if (id) {
+          const antigos = p.central_pedido_itens.map(x => ({ item_id: x.item_id, descricao: x.descricao, quantidade: Number(x.quantidade), preco_unit: Number(x.preco_unit) }));
+          const mudouItens = JSON.stringify(antigos) !== JSON.stringify(validas.map(v => ({ ...v, quantidade: Number(v.quantidade), preco_unit: Number(v.preco_unit) })));
+          const { error } = await sb.from('central_pedidos').update(reg).eq('id', id); if (error) throw error;
+          if (mudouItens) {
+            const r1 = await sb.from('central_pedido_itens').delete().eq('pedido_id', id); if (r1.error) throw r1.error;
+            const r2 = await sb.from('central_pedido_itens').insert(validas.map(v => ({ ...v, pedido_id: id }))); if (r2.error) throw r2.error;
+          }
+        } else {
+          const { data: novo, error } = await sb.from('central_pedidos').insert(reg).select().single(); if (error) throw error;
+          pid = novo.id;
+          const r2 = await sb.from('central_pedido_itens').insert(validas.map(v => ({ ...v, pedido_id: pid }))); if (r2.error) throw r2.error;
+        }
+        closeSheet(); toast('Pedido salvo'); renderView();
+        if (!id && reg.status === 'Pago' && await confirmar('Pedido pago. Lançar o recebimento no caixa agora?')) lancarRecebimento(pid);
+      } catch (err) { erro(err); } finally { btn.disabled = false; }
+    };
+    const del = $('#del', el);
+    if (del) del.onclick = async () => {
+      if (!await confirmar(`Excluir o pedido #${p.numero}? As peças voltam pro estoque e isso não tem volta.`)) return;
+      const { error } = await sb.from('central_pedidos').delete().eq('id', id);
+      if (error) return erro(error);
+      closeSheet(); toast('Pedido excluído'); renderView();
+    };
+    const cx = $('#caixa', el); if (cx) cx.onclick = () => lancarRecebimento(id);
+  }, false, id ? 'pedido:' + id : null);
+}
+
+export async function lancarRecebimento(pid) {
+  const { data: p, error } = await sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit), central_caixa(id)').eq('id', pid).single();
+  if (error) return erro(error);
+  if (p.central_caixa?.length && !await confirmar('Esse pedido já tem lançamento no caixa. Lançar outro mesmo assim?')) return;
+  formCaixa({ tipo: 'entrada', valor: totalPedido(p), categoria: 'Venda', descricao: `Pedido #${p.numero}${p.cliente_nome ? ' · ' + p.cliente_nome : ''}`, pedido_id: p.id, data: hoje() });
+}

@@ -307,3 +307,7 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
 .aovivo[data-st=ok] i{background:var(--ok);box-shadow:0 0 0 0 rgba(159,196,126,.6);animation:pulso 2s infinite}
 .aovivo[data-st=off] i{background:var(--erro)}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(159,196,126,.55)}70%{box-shadow:0 0 0 6px rgba(159,196,126,0)}100%{box-shadow:0 0 0 0 rgba(159,196,126,0)}}
+
+/* ===== carregamento ===== */
+.sk{border-radius:7px;background:linear-gradient(90deg,rgba(240,230,208,.05) 0%,rgba(240,230,208,.11) 40%,rgba(240,230,208,.05) 80%);background-size:300% 100%;animation:brilho 1.3s ease-in-out infinite;flex:none;max-width:100%}
+@keyframes brilho{0%{background-position:100% 0}100%{background-position:-100% 0}}

@@ -1,0 +1,100 @@
+import { $, brl, dataBR, dataHoraBR, erro, esc, hoje, mesAtual, num, sb, state } from './core.js';
+import { ehBaixo } from './estoque.js';
+import { mesesAte, serieMensal, svgBarras, svgLinha, svgRosca } from './graficos.js';
+import { barraMeta, blocoOrcamento, metaDoMes } from './metas.js';
+import { totalPedido } from './pedidos.js';
+import { bindHead, pageHead } from './ui.js';
+
+export const relState = { mes: null };
+
+export async function viewRelatorios(v) {
+  const [cxAll, peds, itens, contas, orcR, metasR] = await Promise.all([
+    sb.from('central_caixa').select('*').order('data'),
+    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero'),
+    sb.from('central_itens').select('*').order('categoria').order('nome'),
+    sb.from('central_contas').select('*').order('vencimento'),
+    sb.from('central_orcamentos').select('*'),
+    sb.from('central_metas').select('*'),
+  ]);
+  for (const r of [cxAll, peds, itens, contas, orcR, metasR]) if (r.error) throw r.error;
+  const meses = [...new Set([mesAtual(), ...cxAll.data.map(l => l.data.slice(0, 7)), ...peds.data.map(p => p.data.slice(0, 7))])].sort().reverse();
+  const mes = relState.mes && meses.includes(relState.mes) ? relState.mes : meses[0];
+  const nomeMes = (t => t.charAt(0).toUpperCase() + t.slice(1))(new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+  const fimMes = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).toLocaleDateString('en-CA');
+  const cx = cxAll.data.filter(l => l.data.startsWith(mes));
+  const ent = cx.filter(l => l.tipo === 'entrada'), sai = cx.filter(l => l.tipo === 'saida');
+  const tE = ent.reduce((s, l) => s + Number(l.valor), 0), tS = sai.reduce((s, l) => s + Number(l.valor), 0);
+  const saldoFim = cxAll.data.filter(l => l.data <= fimMes).reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
+  const agrupa = (arr) => Object.entries(arr.reduce((o, l) => (o[l.categoria] = (o[l.categoria] || 0) + Number(l.valor), o), {})).sort((a, b) => b[1] - a[1]);
+  const pm = peds.data.filter(p => p.data.startsWith(mes));
+  const pmValidos = pm.filter(p => p.status !== 'Cancelado');
+  const pecas = pmValidos.reduce((s, p) => s + (p.central_pedido_itens || []).reduce((a, x) => a + Number(x.quantidade), 0), 0);
+  const ult6 = mesesAte(mes, 6), serie = serieMensal(ult6, cxAll.data, peds.data);
+  const vendasM = serie.v.at(-1), vendasAnt = serie.v.at(-2);
+  const metaV = metaDoMes(metasR.data, mes, 'vendas');
+  const gastosM = {}; cxAll.data.filter(l => l.tipo === 'saida' && l.data.startsWith(mes)).forEach(l => gastosM[l.categoria] = (gastosM[l.categoria] || 0) + Number(l.valor));
+  const estour = orcR.data.filter(o => (gastosM[o.categoria] || 0) > Number(o.valor)).map(o => `${o.categoria} passou do teto em ${brl(gastosM[o.categoria] - Number(o.valor))}`);
+  const frases = [];
+  if (cxAll.data.some(l => l.data.startsWith(mes))) frases.push(`${nomeMes.split(' ')[0]} fechou com resultado de ${brl(cxAll.data.filter(l => l.data.startsWith(mes)).reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0))}`);
+  if (vendasAnt > 0) { const d = (vendasM / vendasAnt - 1) * 100; frases.push(`vendas ${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}% ${d >= 0 ? 'acima' : 'abaixo'} do mês anterior`); }
+  else if (vendasM > 0) frases.push(`vendas de ${brl(vendasM)}`);
+  if (metaV) frases.push(vendasM >= metaV ? 'meta de vendas batida' : `faltaram ${brl(metaV - vendasM)} pra meta de vendas`);
+  const resumo = [frases.join(', '), ...estour].filter(Boolean).map(f => f.charAt(0).toUpperCase() + f.slice(1)).join('. ') + (frases.length || estour.length ? '.' : '');
+  const porCanal = Object.entries(pmValidos.reduce((o, p) => (o[p.canal] = (o[p.canal] || 0) + totalPedido(p), o), {})).sort((a, b) => b[1] - a[1]);
+  const contasMes = contas.data.filter(c => c.vencimento.startsWith(mes));
+  const valorEstoque = itens.data.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
+  const tabelaCat = (arr, cls) => arr.length ? `<table class="tbl"><tbody>${arr.map(([c, val]) => `<tr style="cursor:default"><td>${esc(c)}</td><td class="r num ${cls}">${brl(val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento.</div>';
+
+  v.innerHTML = `
+    <div class="no-print">${pageHead('Fechamento do mês', 'Relatórios', `<button class="btn primary" id="pdf">Baixar PDF</button>`)}
+      <div class="toolbar"><div class="chips">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-m="${m}">${new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '')}</button>`).join('')}</div>
+      <span class="count">O PDF sai pela janela de impressão: escolha "Salvar como PDF".</span></div></div>
+    <article class="relatorio">
+      <header class="rel-head">
+        <img src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill" class="rel-let">
+        <div><div class="eyebrow">Fechamento mensal · SWC Central</div><h1>${nomeMes}</h1>
+        <div class="small mute">Gerado em ${dataHoraBR(new Date())} por ${esc(state.membro.nome)}</div></div>
+      </header>
+      <section class="kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="card kpi"><div class="label">Entradas</div><div class="val ok">${brl(tE)}</div><div class="sub">${ent.length} lançamento(s)</div></div>
+        <div class="card kpi"><div class="label">Saídas</div><div class="val erro">${brl(tS)}</div><div class="sub">${sai.length} lançamento(s)</div></div>
+        <div class="card kpi"><div class="label">Resultado do mês</div><div class="val ${tE - tS < 0 ? 'erro' : ''}">${brl(tE - tS)}</div></div>
+        <div class="card kpi"><div class="label">Saldo no fim do mês</div><div class="val">${brl(saldoFim)}</div></div>
+      </section>
+      ${resumo ? `<p class="resumo"><b>Resumo:</b> ${resumo}</p>` : ''}
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Entradas × saídas · 6 meses</h2></div><div style="padding:14px 16px 10px">${svgBarras(ult6, serie.e, serie.sx)}</div></section>
+        <section class="box"><div class="box-head"><h2>Vendas mês a mês</h2></div><div style="padding:14px 16px 10px">${svgLinha(ult6, serie.v, metaV)}</div></section>
+      </div>
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Metas</h2></div><div style="padding:16px 18px 4px">
+          ${barraMeta('Vendas', vendasM, metaV, brl)}${barraMeta('Peças vendidas', pecas, metaDoMes(metasR.data, mes, 'pecas'), num)}</div></section>
+        <section class="box"><div class="box-head"><h2>Orçamento</h2></div>${blocoOrcamento(orcR.data, Object.fromEntries(agrupa(sai)))}</section>
+      </div>
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Para onde foram as saídas</h2></div>${svgRosca(agrupa(sai))}</section>
+        <section class="box"><div class="box-head"><h2>Entradas por categoria</h2></div>${tabelaCat(agrupa(ent), 'ok')}</section>
+      </div>
+      <section class="box"><div class="box-head"><h2>Vendas</h2><span class="small mute">${pmValidos.length} pedido(s) · ${num(pecas)} peça(s) · ${brl(pmValidos.reduce((s, p) => s + totalPedido(p), 0))}${porCanal.length ? ' · ' + porCanal.map(([c, val]) => `${esc(c)} ${brl(val)}`).join(' · ') : ''}</span></div>
+        ${pm.length ? `<table class="tbl"><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Canal</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
+        ${pm.map(p => `<tr style="cursor:default"><td class="num">#${p.numero}</td><td class="num">${dataBR(p.data)}</td><td>${esc(p.cliente_nome || '—')}</td><td>${esc(p.canal)}</td><td>${esc(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum pedido no mês.</div>'}</section>
+      <section class="box"><div class="box-head"><h2>Lançamentos do caixa</h2></div>
+        ${cx.length ? `<table class="tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Pessoa</th><th class="r">Valor</th></tr></thead><tbody>
+        ${cx.map(l => `<tr style="cursor:default"><td class="num">${dataBR(l.data)}</td><td>${esc(l.descricao || '—')}</td><td>${esc(l.categoria)}</td><td>${esc(l.pessoa || '—')}</td><td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento no mês.</div>'}</section>
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Contas do mês</h2></div>
+          ${contasMes.length ? `<table class="tbl"><tbody>${contasMes.map(c => `<tr style="cursor:default"><td class="num">${dataBR(c.vencimento)}</td><td>${esc(c.descricao)} <span class="s">${esc(c.natureza)}</span></td><td>${c.status === 'Pago' ? 'Pago' : c.vencimento < hoje() ? 'Vencida' : 'Pendente'}</td><td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhuma conta com vencimento no mês.</div>'}</section>
+        <section class="box"><div class="box-head"><h2>Estoque (posição atual)</h2></div>
+          <div style="padding:14px 18px"><div class="small mute">Valor a custo</div><div class="serif" style="font-size:24px">${brl(valorEstoque)}</div>
+          <div class="small mute" style="margin-top:8px">${itens.data.length} item(ns) cadastrados · ${num(itens.data.filter(i => i.categoria === 'Peça pronta').reduce((s, i) => s + Math.max(0, Number(i.quantidade)), 0))} peça(s) prontas · ${itens.data.filter(ehBaixo).length} abaixo do mínimo</div></div></section>
+      </div>
+      <footer class="rel-foot small mute">Swamp Chill · Qualidade raiz. Exclusividade real.</footer>
+    </article>`;
+  bindHead(v);
+  v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { relState.mes = b.dataset.m; viewRelatorios(v); });
+  $('#pdf').onclick = () => {
+    const t = document.title; document.title = `SWC - Fechamento ${mes}`;
+    document.body.classList.add('imprimindo'); window.print();
+    setTimeout(() => { document.title = t; document.body.classList.remove('imprimindo'); }, 500);
+  };
+}

@@ -1,0 +1,76 @@
+import { $, esc, state } from './core.js';
+import { gravarRota, marcarAberto, rotaState } from './rotas.js';
+import { renderView } from './shell.js';
+
+export const ICON = {
+  inicio: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  pedidos: '<svg viewBox="0 0 24 24"><path d="M6 3h12l1 18H5z"/><path d="M9 7a3 3 0 0 0 6 0"/></svg>',
+  estoque: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
+  caixa: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.4"/></svg>',
+  mais: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  equipe: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/></svg>',
+  log: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg>',
+  contas: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
+  calculadora: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 19h.01M12 19h.01"/></svg>',
+  relatorios: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  conta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
+};
+
+export const EMB = (cls = 'emb') => `<img class="${cls}" src="/assets/swc-emblema-160.webp" alt="SWC">`;
+
+export const LET = (cls = 'let') => `<img class="${cls}" src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill">`;
+
+export function openSheet(html, onMount, wide = false, chave = null) {
+  if (rotaState.abrir !== chave) marcarAberto(chave);
+  const card = $('#sheet-card');
+  card.className = 'sheet-card' + (wide ? ' wide' : '');
+  card.innerHTML = html;
+  $('#sheet').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  onMount && onMount(card);
+  const first = card.querySelector('input:not([disabled]):not([type=date]),select,textarea');
+  if (first && window.matchMedia('(min-width:900px)').matches) setTimeout(() => first.focus(), 60);
+}
+
+export function closeSheet(semRota = false) { $('#sheet').classList.add('hidden'); document.body.style.overflow = ''; if (!semRota && rotaState.abrir) marcarAberto(null); }
+
+document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').classList.contains('hidden')) closeSheet(); });
+
+export function sheetHead(title, sub = '') { return `<div class="sheet-head"><div>${sub ? `<div class="eyebrow">${esc(sub)}</div>` : ''}<h2>${esc(title)}</h2></div><button class="close" data-close aria-label="Fechar (Esc)">×</button></div>`; }
+
+export const opts = (arr, sel) => arr.map(o => `<option ${o === sel ? 'selected' : ''}>${esc(o)}</option>`).join('');
+
+export const formData = (form) => Object.fromEntries(new FormData(form).entries());
+
+export async function confirmar(msg) { return window.confirm(msg); }
+
+export function esqueleto(tab) {
+  const ln = (w, h = 12, mb = 10) => `<div class="sk" style="width:${w};height:${h}px;margin-bottom:${mb}px"></div>`;
+  const head = `<div class="pagehead"><div>${ln('140px', 10, 10)}${ln('260px', 30, 0)}</div><div class="acts">${ln('120px', 36, 0)}${ln('120px', 36, 0)}</div></div>`;
+  const kpis = (n) => `<div class="kpis" style="grid-template-columns:repeat(${n},1fr)">${Array.from({ length: n }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 26, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>`;
+  const tabela = (r) => `<div class="box"><div class="box-head">${ln('180px', 16, 0)}</div><div style="padding:6px 18px 12px">${Array.from({ length: r }, (_, i) => `<div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha-2)">${ln('12%', 12, 0)}${ln(30 + (i * 7) % 25 + '%', 12, 0)}<div style="flex:1"></div>${ln('14%', 12, 0)}</div>`).join('')}</div></div>`;
+  const cards = `<div class="modelos">${Array.from({ length: 8 }, () => `<div class="modelo" style="cursor:default">${ln('70%', 16)}${ln('35%', 28)}${ln('55%', 10, 0)}</div>`).join('')}</div>`;
+  if (tab === 'estoque') return head + `<div style="display:flex;gap:10px;margin-bottom:18px">${ln('90px', 32, 0)}${ln('120px', 32, 0)}${ln('110px', 32, 0)}</div>` + cards;
+  if (tab === 'inicio') return head + kpis(5) + `<div class="cols"><div>${tabela(4)}${tabela(3)}</div><div>${tabela(3)}${tabela(2)}</div></div>`;
+  if (tab === 'calculadora') return head + `<div class="cols">${tabela(4)}${tabela(4)}</div>`;
+  if (['caixa', 'contas', 'relatorios'].includes(tab)) return head + kpis(4) + tabela(8);
+  return head + tabela(8);
+}
+
+export function pageHead(eyebrow, title, actions = '') {
+  return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
+}
+
+export function bindHead(v) { v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView()); gravarRota(); }
+
+export function fab(onClick) {
+  const b = document.createElement('button'); b.className = 'fab'; b.textContent = '+'; b.setAttribute('aria-label', 'Adicionar');
+  b.onclick = onClick; $('#view').appendChild(b);
+}
+
+export function bindBusca(v, rerender) {
+  const busca = $('#busca', v); if (!busca) return;
+  busca.oninput = () => { state.busca = busca.value; const pos = busca.selectionStart; rerender().then(() => { const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }); };
+}

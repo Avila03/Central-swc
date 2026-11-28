@@ -27,6 +27,10 @@
   {
    "source": "/site-api/catalog",
    "destination": "https://swampchill.vercel.app/api/catalog"
+  },
+  {
+   "source": "/((?!assets/|site-api/)[^.]*)",
+   "destination": "/index.html"
   }
  ]
 }

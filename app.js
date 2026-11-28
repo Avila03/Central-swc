@@ -48,11 +48,64 @@ const FORMAS = ['Pix', 'Cartão', 'Dinheiro', 'Mercado Pago', 'Transferência', 
 
 const state = { user: null, membro: null, tab: 'inicio', filtros: { estoque: 'Todos', pedidos: 'Ativos', caixa: mesAtual() }, busca: '' };
 
+// ---------- rotas (cada tela tem endereço; F5 volta pro mesmo lugar) ----------
+const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/caixa', contas: '/contas', calculadora: '/calculadora',
+  relatorios: '/relatorios', equipe: '/equipe', log: '/log', conta: '/conta', mais: '/mais' };
+const TAB_DA_ROTA = Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k]));
+const rotaState = { abrir: null, carregando: true };
+function lerRota() {
+  const path = decodeURIComponent(location.pathname).replace(/\/+$/, '') || '/';
+  state.tab = TAB_DA_ROTA[path] || 'inicio';
+  const q = new URLSearchParams(location.search);
+  state.busca = q.get('q') || '';
+  if (q.get('aba')) state.filtros.estoque = q.get('aba');
+  if (q.get('filtro')) state.filtros.pedidos = q.get('filtro');
+  if (q.get('mes') && state.tab === 'caixa') state.filtros.caixa = q.get('mes');
+  if (q.get('mes') && state.tab === 'relatorios') relState.mes = q.get('mes');
+  if (state.tab === 'contas') { if (q.get('filtro')) contasState.filtro = q.get('filtro'); if (q.get('tipo')) contasState.tipo = q.get('tipo'); }
+  if (state.tab === 'log') { logState.user = q.get('quem') || ''; logState.tabela = q.get('tabela') || ''; }
+  rotaState.abrir = q.get('abrir');
+}
+function urlAtual() {
+  const q = new URLSearchParams();
+  const t = state.tab;
+  if (state.busca) q.set('q', state.busca);
+  if (t === 'estoque' && state.filtros.estoque) q.set('aba', state.filtros.estoque);
+  if (t === 'pedidos' && state.filtros.pedidos !== 'Ativos') q.set('filtro', state.filtros.pedidos);
+  if (t === 'caixa' && state.filtros.caixa !== mesAtual()) q.set('mes', state.filtros.caixa);
+  if (t === 'relatorios' && relState.mes) q.set('mes', relState.mes);
+  if (t === 'contas') { if (contasState.filtro !== 'Pendentes') q.set('filtro', contasState.filtro); if (contasState.tipo !== 'Todas') q.set('tipo', contasState.tipo); }
+  if (t === 'log') { if (logState.user) q.set('quem', logState.user); if (logState.tabela) q.set('tabela', logState.tabela); }
+  if (rotaState.abrir) q.set('abrir', rotaState.abrir);
+  const qs = q.toString();
+  return (ROTAS[t] || '/') + (qs ? '?' + qs : '');
+}
+function gravarRota(novaEntrada = false) {
+  const u = urlAtual();
+  if (u === location.pathname + location.search) return;
+  history[novaEntrada ? 'pushState' : 'replaceState']({}, '', u);
+}
+function irPara(tab) { state.tab = tab; state.busca = ''; rotaState.abrir = null; closeSheet(true); gravarRota(true); render(); window.scrollTo(0, 0); }
+window.addEventListener('popstate', () => { if (!state.membro) return; closeSheet(true); lerRota(); render(); });
+function marcarAberto(chave) { rotaState.abrir = chave; gravarRota(); }
+async function reabrirDaRota() {
+  const a = rotaState.abrir; if (!a) return;
+  const i = a.indexOf(':'), tipo = a.slice(0, i), id = a.slice(i + 1);
+  try {
+    if (tipo === 'modelo') await detalheModelo(id);
+    else if (tipo === 'item') await detalheItem(id);
+    else if (tipo === 'pedido') await formPedido(id);
+    else if (tipo === 'conta') { const { data } = await sb.from('central_contas').select('*').eq('id', id).maybeSingle(); data ? formConta(data) : marcarAberto(null); }
+    else if (tipo === 'caixa') { const { data } = await sb.from('central_caixa').select('*').eq('id', id).maybeSingle(); data ? formCaixa(data) : marcarAberto(null); }
+  } catch { marcarAberto(null); }
+}
+
 const EMB = (cls = 'emb') => `<img class="${cls}" src="/assets/swc-emblema-160.webp" alt="SWC">`;
 const LET = (cls = 'let') => `<img class="${cls}" src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill">`;
 
 // ---------- sheet / drawer ----------
-function openSheet(html, onMount, wide = false) {
+function openSheet(html, onMount, wide = false, chave = null) {
+  if (rotaState.abrir !== chave) marcarAberto(chave);
   const card = $('#sheet-card');
   card.className = 'sheet-card' + (wide ? ' wide' : '');
   card.innerHTML = html;
@@ -62,7 +115,7 @@ function openSheet(html, onMount, wide = false) {
   const first = card.querySelector('input:not([disabled]):not([type=date]),select,textarea');
   if (first && window.matchMedia('(min-width:900px)').matches) setTimeout(() => first.focus(), 60);
 }
-function closeSheet() { $('#sheet').classList.add('hidden'); document.body.style.overflow = ''; }
+function closeSheet(semRota = false) { $('#sheet').classList.add('hidden'); document.body.style.overflow = ''; if (!semRota && rotaState.abrir) marcarAberto(null); }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').classList.contains('hidden')) closeSheet(); });
 function sheetHead(title, sub = '') { return `<div class="sheet-head"><div>${sub ? `<div class="eyebrow">${esc(sub)}</div>` : ''}<h2>${esc(title)}</h2></div><button class="close" data-close aria-label="Fechar (Esc)">×</button></div>`; }
@@ -88,6 +141,7 @@ async function carregarMembro() {
     if (error) throw error;
     if (!data) return renderSemAcesso();
     state.membro = data;
+    lerRota();
     render();
   } catch (e) { erro(e); renderSemAcesso(); }
 }
@@ -213,7 +267,7 @@ function render() {
     </div>
   </div>
   <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativoMobile === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.busca = ''; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => irPara(b.dataset.tab));
   $('#recarregar-m').onclick = () => renderView();
   iniciarTempoReal(); pintarStatus();
   renderView();
@@ -223,14 +277,18 @@ function render() {
 async function renderView() {
   const v = $('#view');
   const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
-  try { await (views[state.tab] || viewInicio)(v); }
+  try {
+    await (views[state.tab] || viewInicio)(v);
+    gravarRota();
+    if (rotaState.carregando) { rotaState.carregando = false; reabrirDaRota(); }
+  }
   catch (e) { erro(e); v.innerHTML = `<div class="empty">Não deu pra carregar. <button class="btn ghost sm" onclick="location.reload()">Tentar de novo</button></div>`; }
 }
 
 function pageHead(eyebrow, title, actions = '') {
   return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
 }
-function bindHead(v) { v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView()); }
+function bindHead(v) { v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView()); gravarRota(); }
 
 function fab(onClick) {
   const b = document.createElement('button'); b.className = 'fab'; b.textContent = '+'; b.setAttribute('aria-label', 'Adicionar');
@@ -334,7 +392,7 @@ async function viewInicio(v) {
       </div>
     </div>`;
   bindHead(v);
-  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { state.tab = b.dataset.go; render(); });
+  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
   v.querySelectorAll('[data-item]').forEach(r => r.onclick = () => detalheItem(r.dataset.item));
   v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(cx.data.find(l => l.id === r.dataset.cx)));
@@ -461,7 +519,7 @@ async function detalheModelo(chave) {
     $('#g-sai', el).onclick = () => formGrade(m, 'saida');
     $('#g-var', el).onclick = () => formItem({ ...it0, id: undefined, quantidade: 0, sku: null }, true);
     $('#g-edit', el).onclick = () => formModelo(m);
-  }, true);
+  }, true, 'modelo:' + chave);
 }
 
 function formGrade(m, tipo) {
@@ -569,7 +627,7 @@ async function detalheItem(id) {
       if (error) return erro(error);
       toast('Movimentação excluída'); detalheItem(id); renderView();
     });
-  }, true);
+  }, true, 'item:' + id);
 }
 
 // ---------- AVISOS DO SITE ----------
@@ -710,7 +768,7 @@ async function viewMais(v) {
       ${dono ? '<div class="lm" data-go="log"><div>Log de atividades<div class="small mute">Tudo que foi criado, editado ou excluído</div></div><span class="ouro">›</span></div>' : ''}
       <div class="lm" data-go="conta"><div>Minha conta<div class="small mute">Senha e sair</div></div><span class="ouro">›</span></div>
     </div>`;
-  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { state.tab = b.dataset.go; render(); });
+  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
 }
 
 async function viewConta(v) {
@@ -1023,7 +1081,7 @@ function formConta(c = {}) {
       closeSheet(); toast('Conta excluída'); renderView();
     };
     const q = $('#quitar', el); if (q) q.onclick = () => quitarConta(c);
-  });
+  }, false, c.id ? 'conta:' + c.id : null);
 }
 
 function quitarConta(c) {
@@ -1446,7 +1504,7 @@ async function formPedido(id = null) {
       closeSheet(); toast('Pedido excluído'); renderView();
     };
     const cx = $('#caixa', el); if (cx) cx.onclick = () => lancarRecebimento(id);
-  });
+  }, false, id ? 'pedido:' + id : null);
 }
 
 async function lancarRecebimento(pid) {
@@ -1515,7 +1573,7 @@ function formCaixa(l = null) {
       if (error) return erro(error);
       closeSheet(); toast('Lançamento excluído'); renderView();
     };
-  });
+  }, false, l && l.id ? 'caixa:' + l.id : null);
 }
 
 const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite' };

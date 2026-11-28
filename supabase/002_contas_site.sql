@@ -1,0 +1,5 @@
+-- Aplicado em 2026-11-28 (migration central_contas_site_comprovantes):
+-- central_pedidos: origem, site_order_id, site_ref, atendimento
+-- central_caixa: comprovante_url
+-- central_contas + central_quitar_conta(id, data, forma, comprovante)
+-- trigger central_importar_pedido_site em swc_orders (paid_at, environment = production)

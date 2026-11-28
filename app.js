@@ -30,11 +30,17 @@ const ICON = {
   mais: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
   equipe: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/></svg>',
   log: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg>',
+  contas: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
+  calculadora: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 19h.01M12 19h.01"/></svg>',
+  relatorios: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
   conta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
 };
 
 const CATEGORIAS_ITEM = ['Peça pronta', 'Peça lisa', 'Transfer DTF', 'Embalagem', 'Tag / etiqueta', 'Brinde', 'Material', 'Outro'];
 const CANAIS = ['Site', 'Instagram', 'WhatsApp', 'Feira / evento', 'Outro'];
+const NATUREZAS = ['Assinatura', 'Compra', 'Aluguel', 'Serviço', 'Parcela', 'Imposto / taxa', 'Venda', 'Outro'];
+const RECORRENCIAS = ['Única', 'Mensal', 'Trimestral', 'Anual'];
+const ATENDIMENTOS = ['A definir', 'Gubo', 'Estoque próprio'];
 const STATUS = ['Aberto', 'Pago', 'Em produção', 'Enviado', 'Entregue', 'Cancelado'];
 const CAT_ENTRADA = ['Venda', 'Aporte de sócio', 'Aporte de investidor', 'Outro'];
 const CAT_SAIDA = ['Produção', 'Matéria-prima', 'Frete', 'Embalagem', 'Anúncios', 'Ferramentas / assinaturas', 'Taxas', 'Eventos', 'Retirada de lucro', 'Outro'];
@@ -150,14 +156,15 @@ function renderSemAcesso() {
 
 // ---------- shell ----------
 const TABS = () => [
-  ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'],
+  ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['contas', 'Contas'],
+  ['sep'], ['calculadora', 'Calculadora'], ['relatorios', 'Relatórios'],
   ['sep'], ['equipe', 'Equipe'], ...(state.membro.papel === 'dono' ? [['log', 'Log de atividades']] : []), ['conta', 'Minha conta'],
 ];
 const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['mais', 'Mais']];
 
 function render() {
   const tab = state.tab;
-  const ativoMobile = ['equipe', 'log', 'conta', 'mais'].includes(tab) ? 'mais' : tab;
+  const ativoMobile = ['equipe', 'log', 'conta', 'mais', 'contas', 'calculadora', 'relatorios'].includes(tab) ? 'mais' : tab;
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="side">
@@ -180,7 +187,7 @@ function render() {
 
 async function renderView() {
   const v = $('#view');
-  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, conta: viewConta, mais: viewMais };
+  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
   try { await (views[state.tab] || viewInicio)(v); }
   catch (e) { erro(e); v.innerHTML = `<div class="empty">Não deu pra carregar. <button class="btn ghost sm" onclick="location.reload()">Tentar de novo</button></div>`; }
 }
@@ -202,12 +209,14 @@ function bindBusca(v, rerender) {
 
 // ---------- INÍCIO ----------
 async function viewInicio(v) {
-  const [cx, peds, itens] = await Promise.all([
+  const em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const [contas, cx, peds, itens] = await Promise.all([
+    sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em7).order('vencimento').then(r => r).catch(e => ({ error: e })),
     sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
-    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
+    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,origem,atendimento,central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
     sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,estoque_minimo,unidade,custo_unitario,categoria'),
   ]);
-  if (cx.error) throw cx.error; if (peds.error) throw peds.error; if (itens.error) throw itens.error;
+  if (cx.error) throw cx.error; if (peds.error) throw peds.error; if (itens.error) throw itens.error; if (contas.error) throw contas.error;
 
   const saldo = cx.data.reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
   const mes = mesAtual();
@@ -248,6 +257,10 @@ async function viewInicio(v) {
       </div>
       <div>
         <div class="box">
+          <div class="box-head"><h2>Contas até ${dataBR(em7).slice(0, 5)}</h2><button class="btn ghost sm" data-go="contas">Contas</button></div>
+          ${contas.data.length ? `<div class="list-mini">${contas.data.map(c => `<div class="lm" data-conta="${c.id}"><div><div>${esc(c.descricao)}</div><div class="small ${c.vencimento < hoje() ? 'erro' : 'mute'}">${c.vencimento < hoje() ? 'Venceu' : 'Vence'} ${dataBR(c.vencimento)} · ${esc(c.natureza)}</div></div><div class="num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Nada vencendo nos próximos 7 dias.</div>'}
+        </div>
+        <div class="box">
           <div class="box-head"><h2>Atalhos</h2></div>
           <div class="atalhos">
             <button class="btn ghost" id="a-ent">+ Entrada de estoque</button>
@@ -267,6 +280,7 @@ async function viewInicio(v) {
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
   v.querySelectorAll('[data-item]').forEach(r => r.onclick = () => detalheItem(r.dataset.item));
   v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(cx.data.find(l => l.id === r.dataset.cx)));
+  v.querySelectorAll('[data-conta]').forEach(r => r.onclick = () => formConta(contas.data.find(c => c.id === r.dataset.conta)));
   $('#a-ped').onclick = $('#a-ped2').onclick = () => formPedido();
   $('#a-cx').onclick = $('#a-cx2').onclick = () => formCaixa();
   $('#a-ent').onclick = () => formMovimento(null, 'entrada');
@@ -359,7 +373,7 @@ const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thea
   ${lista.map(p => {
     const pecas = (p.central_pedido_itens || []).map(x => `${num(x.quantidade)}× ${x.descricao}`).join(', ');
     return `<tr data-pedido="${p.id}"><td class="num ouro">#${p.numero}</td>
-      <td><div class="t">${esc(p.cliente_nome || 'Sem nome')}</div><div class="s hide-d">${dataBR(p.data)} · ${esc(p.canal)}</div></td>
+      <td><div class="t">${esc(p.cliente_nome || 'Sem nome')}${p.origem === 'site' ? ' <span class="pill ouro">site</span>' : ''}${p.atendimento && p.atendimento !== 'A definir' ? ` <span class="pill">${esc(p.atendimento)}</span>` : p.origem === 'site' ? ' <span class="pill erro">atendimento a definir</span>' : ''}</div><div class="s hide-d">${dataBR(p.data)} · ${esc(p.canal)}</div></td>
       <td class="hide-m num">${dataBR(p.data)}</td><td class="hide-m">${esc(p.canal)}</td>
       <td class="hide-m s" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(pecas)}">${esc(pecas)}</td>
       <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`;
@@ -415,7 +429,7 @@ async function viewCaixa(v) {
       <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
           <th>Data</th><th>Descrição</th><th class="hide-m">Categoria</th><th class="hide-m">Coleção</th><th class="hide-m">Pessoa</th><th class="hide-m">Forma</th><th class="r">Valor</th></tr></thead><tbody>
         ${lista.map(l => `<tr data-cx="${l.id}"><td class="num">${dataBR(l.data)}</td>
-          <td><div class="t">${esc(l.descricao || l.categoria)}</div><div class="s hide-d">${esc(l.categoria)}</div></td>
+          <td><div class="t">${esc(l.descricao || l.categoria)}${l.comprovante_url ? ` <a href="${esc(l.comprovante_url)}" target="_blank" rel="noopener" class="ouro" title="Abrir comprovante" data-stop>📎</a>` : ''}</div><div class="s hide-d">${esc(l.categoria)}</div></td>
           <td class="hide-m"><span class="pill">${esc(l.categoria)}</span></td><td class="hide-m mute">${esc(l.colecao || '—')}</td>
           <td class="hide-m mute">${esc(l.pessoa || '—')}</td><td class="hide-m mute">${esc(l.forma_pagamento || '—')}</td>
           <td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}
@@ -426,7 +440,7 @@ async function viewCaixa(v) {
     </div>`;
   bindHead(v);
   v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { state.filtros.caixa = b.dataset.m; viewCaixa(v); });
-  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(data.find(l => l.id === r.dataset.cx)));
+  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formCaixa(data.find(l => l.id === r.dataset.cx)); });
   $('#col').onclick = () => resumoColecoes(data);
   $('#novo').onclick = () => formCaixa();
   fab(() => formCaixa());
@@ -437,6 +451,9 @@ async function viewMais(v) {
   const dono = state.membro.papel === 'dono';
   v.innerHTML = `${pageHead('Swamp Chill', 'Mais')}
     <div class="box list-mini">
+      <div class="lm" data-go="contas"><div>Contas<div class="small mute">A pagar e a receber</div></div><span class="ouro">›</span></div>
+      <div class="lm" data-go="calculadora"><div>Calculadora<div class="small mute">Preço, taxas e margem</div></div><span class="ouro">›</span></div>
+      <div class="lm" data-go="relatorios"><div>Relatórios<div class="small mute">Fechamento do mês em PDF</div></div><span class="ouro">›</span></div>
       <div class="lm" data-go="equipe"><div>Equipe<div class="small mute">${dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso'}</div></div><span class="ouro">›</span></div>
       ${dono ? '<div class="lm" data-go="log"><div>Log de atividades<div class="small mute">Tudo que foi criado, editado ou excluído</div></div><span class="ouro">›</span></div>' : ''}
       <div class="lm" data-go="conta"><div>Minha conta<div class="small mute">Senha e sair</div></div><span class="ouro">›</span></div>
@@ -533,6 +550,254 @@ async function viewLog(v) {
     else html = keys.map(k => `<div><span class="mute">${esc(k)}:</span> ${fmt((l.acao === 'excluiu' ? a : d)[k])}</div>`).join('');
     box.innerHTML = html || '<div class="mute">Sem mudança visível.</div>'; box.classList.remove('hidden');
   });
+}
+
+// ---------- CONTAS A PAGAR / RECEBER ----------
+const contasState = { filtro: 'Pendentes', tipo: 'Todas' };
+async function viewContas(v) {
+  const { data, error } = await sb.from('central_contas').select('*').order('vencimento');
+  if (error) throw error;
+  const h = hoje(), em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const pend = data.filter(c => c.status === 'Pendente');
+  const vencidas = pend.filter(c => c.vencimento < h);
+  const semana = pend.filter(c => c.vencimento >= h && c.vencimento <= em7);
+  const soma = (arr, t) => arr.filter(c => c.tipo === t).reduce((s, c) => s + Number(c.valor), 0);
+  const { filtro, tipo } = contasState;
+  let lista = data.filter(c => tipo === 'Todas' || (tipo === 'A pagar' ? c.tipo === 'pagar' : c.tipo === 'receber'));
+  if (filtro === 'Pendentes') lista = lista.filter(c => c.status === 'Pendente');
+  if (filtro === 'Vencidas') lista = lista.filter(c => c.status === 'Pendente' && c.vencimento < h);
+  if (filtro === 'Pagas') lista = lista.filter(c => c.status === 'Pago').sort((a, b) => (b.pago_em || '').localeCompare(a.pago_em || ''));
+
+  v.innerHTML = `
+    ${pageHead('Assinaturas, compras, aluguéis e recebimentos', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card kpi"><div class="label">A pagar (pendente)</div><div class="val erro">${brl(soma(pend, 'pagar'))}</div><div class="sub">${pend.filter(c => c.tipo === 'pagar').length} conta(s)</div></div>
+      <div class="card kpi"><div class="label">A receber (pendente)</div><div class="val ok">${brl(soma(pend, 'receber'))}</div><div class="sub">${pend.filter(c => c.tipo === 'receber').length} conta(s)</div></div>
+      <div class="card kpi"><div class="label">Vencem em 7 dias</div><div class="val">${semana.length}</div><div class="sub">${brl(soma(semana, 'pagar'))} a pagar</div></div>
+      <div class="card kpi"><div class="label">Vencidas</div><div class="val ${vencidas.length ? 'erro' : ''}">${vencidas.length}</div><div class="sub">${vencidas.length ? brl(soma(vencidas, 'pagar')) + ' a pagar' : 'nada atrasado'}</div></div>
+    </div>
+    <div class="toolbar">
+      <div class="chips">${['Pendentes', 'Vencidas', 'Pagas', 'Todas'].map(c => `<button class="chip ${c === filtro ? 'on' : ''}" data-f="${c}">${c}</button>`).join('')}</div>
+      <div class="chips">${['Todas', 'A pagar', 'A receber'].map(c => `<button class="chip ${c === tipo ? 'on' : ''}" data-t="${c}">${c}</button>`).join('')}</div>
+      <span class="count">${lista.length} conta(s)</span>
+    </div>
+    <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th>Vencimento</th><th>Descrição</th><th class="hide-m">Tipo</th><th class="hide-m">Repetição</th><th class="hide-m">Pessoa</th><th>Situação</th><th class="r">Valor</th><th class="hide-m"></th></tr></thead><tbody>
+      ${lista.map(c => {
+        const venc = c.status === 'Pendente' && c.vencimento < h;
+        return `<tr data-conta="${c.id}"><td class="num ${venc ? 'erro' : ''}">${dataBR(c.vencimento)}</td>
+          <td><div class="t">${esc(c.descricao)}${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div><div class="s">${c.tipo === 'pagar' ? 'A pagar' : 'A receber'}${c.categoria ? ' · ' + esc(c.categoria) : ''}</div></td>
+          <td class="hide-m"><span class="pill">${esc(c.natureza)}</span></td><td class="hide-m mute">${esc(c.recorrencia)}</td><td class="hide-m mute">${esc(c.pessoa || '—')}</td>
+          <td>${c.status === 'Pago' ? `<span class="pill ok">Pago ${dataBR(c.pago_em).slice(0, 5)}</span>` : venc ? '<span class="pill erro">Vencida</span>' : '<span class="pill">Pendente</span>'}</td>
+          <td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td>
+          <td class="r hide-m">${c.status === 'Pendente' ? `<button class="btn sm" data-quitar="${c.id}" data-stop>${c.tipo === 'pagar' ? 'Pagar' : 'Recebi'}</button>` : ''}</td></tr>`;
+      }).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma conta aqui.</div>'}</div>
+    <p class="small mute">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento.</p>`;
+  bindHead(v);
+  v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { contasState.filtro = b.dataset.f; viewContas(v); });
+  v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { contasState.tipo = b.dataset.t; viewContas(v); });
+  v.querySelectorAll('[data-quitar]').forEach(b => b.onclick = () => quitarConta(data.find(c => c.id === b.dataset.quitar)));
+  v.querySelectorAll('[data-conta]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formConta(data.find(c => c.id === r.dataset.conta)); });
+  $('#nova-p').onclick = () => formConta({ tipo: 'pagar' });
+  $('#nova-r').onclick = () => formConta({ tipo: 'receber' });
+  fab(() => formConta({ tipo: 'pagar' }));
+}
+
+function formConta(c = {}) {
+  const editando = !!c.id;
+  let tipo = c.tipo || 'pagar';
+  openSheet(`${sheetHead(editando ? c.descricao : tipo === 'pagar' ? 'Nova conta a pagar' : 'Nova conta a receber', editando ? (c.status === 'Pago' ? 'Conta paga em ' + dataBR(c.pago_em) : 'Conta pendente') : '')}
+    <form id="f">
+      <div class="field"><div class="seg"><button type="button" data-t="pagar" class="${tipo === 'pagar' ? 'on' : ''}">A pagar</button><button type="button" data-t="receber" class="${tipo === 'receber' ? 'on' : ''}">A receber</button></div></div>
+      <div class="field"><label>Descrição</label><input name="descricao" required value="${esc(c.descricao)}" placeholder="Ex.: Canva, aluguel da prensa, anúncio Instagram"></div>
+      <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
+        <div class="field"><label>Tipo de pagamento</label><select name="natureza">${opts(NATUREZAS, c.natureza || 'Compra')}</select></div>
+        <div class="field"><label>Valor (R$)</label><input name="valor" inputmode="decimal" required value="${fmtIn(c.valor != null ? Number(c.valor).toFixed(2) : '')}"></div>
+        <div class="field"><label>Vencimento</label><input name="vencimento" type="date" required value="${c.vencimento || hoje()}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Repetição</label><select name="recorrencia">${opts(RECORRENCIAS, c.recorrencia || 'Única')}</select></div>
+        <div class="field"><label>Categoria no caixa</label><select name="categoria" id="cat"></select></div>
+      </div>
+      <div class="field"><label>Pessoa / empresa</label><input name="pessoa" value="${esc(c.pessoa)}" list="pessoas2"></div>
+      <datalist id="pessoas2"><option>Bruno</option><option>Henrico</option><option>Pedro</option><option>Gubo</option><option>Meta (anúncios)</option></datalist>
+      <div class="field"><label>Comprovante / boleto (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(c.comprovante_url)}" placeholder="https://drive.google.com/…">
+        ${c.comprovante_url ? `<a class="small ouro" href="${esc(c.comprovante_url)}" target="_blank" rel="noopener">Abrir ↗</a>` : ''}</div>
+      <div class="field"><label>Observações</label><textarea name="obs">${esc(c.obs)}</textarea></div>
+      <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
+      ${editando && c.status === 'Pendente' ? `<button type="button" class="btn ghost block" id="quitar" style="margin-top:10px">${c.tipo === 'pagar' ? 'Marcar como paga' : 'Marcar como recebida'} e lançar no caixa</button>` : ''}
+    </form>`, (el) => {
+    const setCats = () => { const arr = tipo === 'pagar' ? CAT_SAIDA : CAT_ENTRADA; $('#cat', el).innerHTML = opts(arr, arr.includes(c.categoria) ? c.categoria : (tipo === 'pagar' && c.natureza === 'Assinatura' ? 'Ferramentas / assinaturas' : arr[0])); };
+    setCats();
+    el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipo = b.dataset.t; el.querySelectorAll('[data-t]').forEach(z => z.classList.toggle('on', z === b)); setCats(); });
+    $('#f', el).natureza.onchange = (e) => { if (tipo === 'pagar' && e.target.value === 'Assinatura') { $('#cat', el).value = 'Ferramentas / assinaturas'; if ($('#f', el).recorrencia.value === 'Única') $('#f', el).recorrencia.value = 'Mensal'; } };
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault();
+      const d = formData(e.target), valor = toNum(d.valor);
+      if (!valor || valor <= 0) return toast('Valor inválido');
+      const reg = { tipo, descricao: d.descricao.trim(), natureza: d.natureza, valor, vencimento: d.vencimento, recorrencia: d.recorrencia,
+        categoria: d.categoria, pessoa: d.pessoa.trim() || null, comprovante_url: d.comprovante_url.trim() || null, obs: d.obs.trim() || null };
+      const r = editando ? await sb.from('central_contas').update(reg).eq('id', c.id) : await sb.from('central_contas').insert(reg);
+      if (r.error) return erro(r.error);
+      closeSheet(); toast('Conta salva'); renderView();
+    };
+    const del = $('#del', el);
+    if (del) del.onclick = async () => {
+      if (!await confirmar(`Excluir a conta "${c.descricao}"?${c.caixa_id ? ' O lançamento no caixa continua; exclua lá se quiser.' : ''} Isso não tem volta.`)) return;
+      const { error } = await sb.from('central_contas').delete().eq('id', c.id);
+      if (error) return erro(error);
+      closeSheet(); toast('Conta excluída'); renderView();
+    };
+    const q = $('#quitar', el); if (q) q.onclick = () => quitarConta(c);
+  });
+}
+
+function quitarConta(c) {
+  openSheet(`${sheetHead(c.tipo === 'pagar' ? 'Pagar conta' : 'Receber conta', c.descricao)}
+    <div class="card kpi" style="margin-bottom:14px"><div class="label">${esc(c.natureza)} · vence ${dataBR(c.vencimento)}</div><div class="val ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${brl(c.valor)}</div>
+      ${c.recorrencia !== 'Única' ? `<div class="sub">${esc(c.recorrencia)}: a próxima será criada automaticamente.</div>` : ''}</div>
+    <form id="f">
+      <div class="grid2">
+        <div class="field"><label>${c.tipo === 'pagar' ? 'Pago em' : 'Recebido em'}</label><input name="data" type="date" value="${hoje()}" required></div>
+        <div class="field"><label>Forma</label><select name="forma"><option value="">—</option>${opts(FORMAS, '')}</select></div>
+      </div>
+      <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comp" type="url" value="${esc(c.comprovante_url)}" placeholder="https://drive.google.com/…"></div>
+      <div class="actions"><button class="btn" type="submit">Confirmar e lançar no caixa</button></div>
+    </form>`, (el) => {
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault(); const d = formData(e.target);
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      const { error } = await sb.rpc('central_quitar_conta', { p_id: c.id, p_data: d.data, p_forma: d.forma || null, p_comprovante: d.comp.trim() || null });
+      btn.disabled = false;
+      if (error) return erro(error);
+      closeSheet(); toast(c.recorrencia !== 'Única' ? 'Lançado no caixa. Próxima conta criada.' : 'Lançado no caixa'); renderView();
+    };
+  });
+}
+
+// ---------- CALCULADORA ----------
+const CALC_PADRAO = { custo: '', gubo: '', mp: '', margem: '30', preco: '' };
+function lerCalc() { try { return { ...CALC_PADRAO, ...JSON.parse(localStorage.getItem('swc-calc') || '{}') }; } catch { return { ...CALC_PADRAO }; } }
+function salvarCalc(c) { try { localStorage.setItem('swc-calc', JSON.stringify(c)); } catch {} }
+
+async function viewCalculadora(v) {
+  const c = lerCalc();
+  v.innerHTML = `
+    ${pageHead('Preço, taxas e margem', 'Calculadora')}
+    <div class="cols">
+      <div class="box"><div class="box-head"><h2>Valores</h2><button class="btn ghost sm" id="limpar">Limpar</button></div>
+        <form id="fc" style="padding:18px" autocomplete="off">
+          <div class="grid2">
+            <div class="field"><label>Produto da Gubo (R$)</label><input name="custo" inputmode="decimal" value="${esc(c.custo)}" placeholder="0,00"></div>
+            <div class="field"><label>Taxa da Gubo (%)</label><input name="gubo" inputmode="decimal" value="${esc(c.gubo)}" placeholder="0"></div>
+            <div class="field"><label>Taxa do Mercado Pago (%)</label><input name="mp" inputmode="decimal" value="${esc(c.mp)}" placeholder="0"></div>
+            <div class="field"><label>Margem de lucro (%)</label><input name="margem" inputmode="decimal" value="${esc(c.margem)}" placeholder="30"></div>
+          </div>
+          <div class="field" style="margin-top:6px"><label>Ou teste um preço de venda (R$)</label><input name="preco" inputmode="decimal" value="${esc(c.preco)}" placeholder="Ex.: 149,90 — mostra a margem real"></div>
+          <p class="small mute" style="margin:0">As taxas e a margem são calculadas sobre o preço de venda.</p>
+        </form>
+      </div>
+      <div>
+        <div class="card gold kpi" style="margin-bottom:14px"><div class="label" id="r-titulo">Preço de venda sugerido</div><div class="val" id="r-preco" style="font-size:38px">—</div><div class="sub" id="r-sub"></div></div>
+        <div class="box"><div class="box-head"><h2>Para onde vai cada venda</h2></div><div id="r-quebra" style="padding:16px 18px"></div></div>
+      </div>
+    </div>`;
+  bindHead(v);
+  const f = $('#fc');
+  const calc = () => {
+    const d = formData(f); salvarCalc(d);
+    const custo = toNum(d.custo) || 0, g = (toNum(d.gubo) || 0) / 100, mp = (toNum(d.mp) || 0) / 100, m = (toNum(d.margem) || 0) / 100, precoTeste = toNum(d.preco);
+    let preco, margemReal, titulo, sub = '';
+    if (precoTeste) {
+      preco = precoTeste; titulo = 'Com o preço testado';
+      const lucro = preco - custo - preco * g - preco * mp; margemReal = preco ? lucro / preco : 0;
+      sub = `Margem real: <b class="${margemReal < 0 ? 'erro' : 'ok'}">${(margemReal * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</b>`;
+    } else {
+      const div = 1 - g - mp - m; titulo = 'Preço de venda sugerido';
+      if (div <= 0) { $('#r-titulo').textContent = titulo; $('#r-preco').textContent = '—'; $('#r-sub').innerHTML = '<span class="erro">Taxas + margem passam de 100%.</span>'; $('#r-quebra').innerHTML = ''; return; }
+      preco = custo / div; margemReal = m;
+      const arred = Math.ceil(preco) - 0.1;
+      sub = preco ? `Arredondado pra vitrine: <b>${brl(arred < preco ? arred + 1 : arred)}</b>` : '';
+    }
+    const linhas = [['Produto da Gubo', custo], ['Taxa da Gubo', preco * g], ['Taxa do Mercado Pago', preco * mp], ['Lucro', preco - custo - preco * g - preco * mp]];
+    $('#r-titulo').textContent = titulo;
+    $('#r-preco').textContent = custo || precoTeste ? brl(preco) : '—';
+    $('#r-sub').innerHTML = sub;
+    $('#r-quebra').innerHTML = preco ? linhas.map(([n, val]) => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num ${n === 'Lucro' ? (val < 0 ? 'erro' : 'ok') : ''}">${brl(val)} <span class="small mute">${(val / preco * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span></span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, val / preco * 100)).toFixed(1)}%;${n === 'Lucro' ? 'background:var(--ok)' : ''}"></i></div></div>`).join('') : '<div class="mute">Preencha o produto da Gubo pra começar.</div>';
+  };
+  f.oninput = calc; calc();
+  $('#limpar').onclick = () => { salvarCalc(CALC_PADRAO); viewCalculadora(v); };
+}
+
+// ---------- RELATÓRIOS (PDF) ----------
+const relState = { mes: null };
+async function viewRelatorios(v) {
+  const [cxAll, peds, itens, contas] = await Promise.all([
+    sb.from('central_caixa').select('*').order('data'),
+    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero'),
+    sb.from('central_itens').select('*').order('categoria').order('nome'),
+    sb.from('central_contas').select('*').order('vencimento'),
+  ]);
+  for (const r of [cxAll, peds, itens, contas]) if (r.error) throw r.error;
+  const meses = [...new Set([mesAtual(), ...cxAll.data.map(l => l.data.slice(0, 7)), ...peds.data.map(p => p.data.slice(0, 7))])].sort().reverse();
+  const mes = relState.mes && meses.includes(relState.mes) ? relState.mes : meses[0];
+  const nomeMes = new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const fimMes = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).toLocaleDateString('en-CA');
+  const cx = cxAll.data.filter(l => l.data.startsWith(mes));
+  const ent = cx.filter(l => l.tipo === 'entrada'), sai = cx.filter(l => l.tipo === 'saida');
+  const tE = ent.reduce((s, l) => s + Number(l.valor), 0), tS = sai.reduce((s, l) => s + Number(l.valor), 0);
+  const saldoFim = cxAll.data.filter(l => l.data <= fimMes).reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
+  const agrupa = (arr) => Object.entries(arr.reduce((o, l) => (o[l.categoria] = (o[l.categoria] || 0) + Number(l.valor), o), {})).sort((a, b) => b[1] - a[1]);
+  const pm = peds.data.filter(p => p.data.startsWith(mes));
+  const pmValidos = pm.filter(p => p.status !== 'Cancelado');
+  const pecas = pmValidos.reduce((s, p) => s + (p.central_pedido_itens || []).reduce((a, x) => a + Number(x.quantidade), 0), 0);
+  const porCanal = Object.entries(pmValidos.reduce((o, p) => (o[p.canal] = (o[p.canal] || 0) + totalPedido(p), o), {})).sort((a, b) => b[1] - a[1]);
+  const contasMes = contas.data.filter(c => c.vencimento.startsWith(mes));
+  const valorEstoque = itens.data.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
+  const tabelaCat = (arr, cls) => arr.length ? `<table class="tbl"><tbody>${arr.map(([c, val]) => `<tr style="cursor:default"><td>${esc(c)}</td><td class="r num ${cls}">${brl(val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento.</div>';
+
+  v.innerHTML = `
+    <div class="no-print">${pageHead('Fechamento do mês', 'Relatórios', `<button class="btn primary" id="pdf">Baixar PDF</button>`)}
+      <div class="toolbar"><div class="chips">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-m="${m}">${new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '')}</button>`).join('')}</div>
+      <span class="count">O PDF sai pela janela de impressão: escolha "Salvar como PDF".</span></div></div>
+    <article class="relatorio">
+      <header class="rel-head">
+        <img src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill" class="rel-let">
+        <div><div class="eyebrow">Fechamento mensal · SWC Central</div><h1 style="text-transform:capitalize">${nomeMes}</h1>
+        <div class="small mute">Gerado em ${dataHoraBR(new Date())} por ${esc(state.membro.nome)}</div></div>
+      </header>
+      <section class="kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="card kpi"><div class="label">Entradas</div><div class="val ok">${brl(tE)}</div><div class="sub">${ent.length} lançamento(s)</div></div>
+        <div class="card kpi"><div class="label">Saídas</div><div class="val erro">${brl(tS)}</div><div class="sub">${sai.length} lançamento(s)</div></div>
+        <div class="card kpi"><div class="label">Resultado do mês</div><div class="val ${tE - tS < 0 ? 'erro' : ''}">${brl(tE - tS)}</div></div>
+        <div class="card kpi"><div class="label">Saldo no fim do mês</div><div class="val">${brl(saldoFim)}</div></div>
+      </section>
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Entradas por categoria</h2></div>${tabelaCat(agrupa(ent), 'ok')}</section>
+        <section class="box"><div class="box-head"><h2>Saídas por categoria</h2></div>${tabelaCat(agrupa(sai), 'erro')}</section>
+      </div>
+      <section class="box"><div class="box-head"><h2>Vendas</h2><span class="small mute">${pmValidos.length} pedido(s) · ${num(pecas)} peça(s) · ${brl(pmValidos.reduce((s, p) => s + totalPedido(p), 0))}${porCanal.length ? ' · ' + porCanal.map(([c, val]) => `${esc(c)} ${brl(val)}`).join(' · ') : ''}</span></div>
+        ${pm.length ? `<table class="tbl"><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Canal</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
+        ${pm.map(p => `<tr style="cursor:default"><td class="num">#${p.numero}</td><td class="num">${dataBR(p.data)}</td><td>${esc(p.cliente_nome || '—')}</td><td>${esc(p.canal)}</td><td>${esc(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum pedido no mês.</div>'}</section>
+      <section class="box"><div class="box-head"><h2>Lançamentos do caixa</h2></div>
+        ${cx.length ? `<table class="tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Pessoa</th><th class="r">Valor</th></tr></thead><tbody>
+        ${cx.map(l => `<tr style="cursor:default"><td class="num">${dataBR(l.data)}</td><td>${esc(l.descricao || '—')}</td><td>${esc(l.categoria)}</td><td>${esc(l.pessoa || '—')}</td><td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento no mês.</div>'}</section>
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Contas do mês</h2></div>
+          ${contasMes.length ? `<table class="tbl"><tbody>${contasMes.map(c => `<tr style="cursor:default"><td class="num">${dataBR(c.vencimento)}</td><td>${esc(c.descricao)} <span class="s">${esc(c.natureza)}</span></td><td>${c.status === 'Pago' ? 'Pago' : c.vencimento < hoje() ? 'Vencida' : 'Pendente'}</td><td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhuma conta com vencimento no mês.</div>'}</section>
+        <section class="box"><div class="box-head"><h2>Estoque (posição atual)</h2></div>
+          <div style="padding:14px 18px"><div class="small mute">Valor a custo</div><div class="serif" style="font-size:24px">${brl(valorEstoque)}</div>
+          <div class="small mute" style="margin-top:8px">${itens.data.length} item(ns) cadastrados · ${num(itens.data.filter(i => i.categoria === 'Peça pronta').reduce((s, i) => s + Math.max(0, Number(i.quantidade)), 0))} peça(s) prontas · ${itens.data.filter(ehBaixo).length} abaixo do mínimo</div></div></section>
+      </div>
+      <footer class="rel-foot small mute">Swamp Chill · Qualidade raiz. Exclusividade real.</footer>
+    </article>`;
+  bindHead(v);
+  v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { relState.mes = b.dataset.m; viewRelatorios(v); });
+  $('#pdf').onclick = () => {
+    const t = document.title; document.title = `SWC - Fechamento ${mes}`;
+    document.body.classList.add('imprimindo'); window.print();
+    setTimeout(() => { document.title = t; document.body.classList.remove('imprimindo'); }, 500);
+  };
 }
 
 // ---------- formulários ----------
@@ -648,7 +913,11 @@ async function formPedido(id = null) {
         <div class="field"><label>Data</label><input name="data" type="date" value="${p.data}" required></div>
         <div class="field"><label>Canal</label><select name="canal">${opts(CANAIS, p.canal)}</select></div>
       </div>
-      <div class="field"><label>Status</label><select name="status">${opts(STATUS, p.status)}</select></div>
+      ${p.origem === 'site' ? `<p class="small" style="margin-top:-4px"><span class="pill ouro">Pedido do site</span> <span class="mute">${esc(p.site_ref || '')} · valores vieram do checkout; ajuste se precisar.</span></p>` : ''}
+      <div class="grid2">
+        <div class="field"><label>Status</label><select name="status">${opts(STATUS, p.status)}</select></div>
+        <div class="field"><label>Atendimento</label><select name="atendimento">${opts(ATENDIMENTOS, p.atendimento || 'A definir')}</select></div>
+      </div>
       <div class="grid2">
         <div class="field"><label>Cliente (opcional)</label><input name="cliente_nome" value="${esc(p.cliente_nome)}"></div>
         <div class="field"><label>Contato (opcional)</label><input name="cliente_contato" value="${esc(p.cliente_contato)}" placeholder="@ ou telefone"></div>
@@ -696,7 +965,7 @@ async function formPedido(id = null) {
         return { item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0 };
       }).filter(l => l.descricao && l.quantidade > 0);
       if (!validas.length) return toast('Adicione pelo menos uma peça');
-      const reg = { data: d.data, canal: d.canal, status: d.status, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
+      const reg = { data: d.data, canal: d.canal, status: d.status, atendimento: d.atendimento, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
         frete: toNum(d.frete) ?? 0, desconto: toNum(d.desconto) ?? 0, obs: d.obs.trim() || null };
       const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
       try {
@@ -771,6 +1040,8 @@ function formCaixa(l = null) {
       <datalist id="cols"><option>Espécimes</option></datalist>
       <div class="field"><label>Pessoa (sócio, fornecedor…)</label><input name="pessoa" value="${esc(x.pessoa)}" list="pessoas"></div>
       <datalist id="pessoas"><option>Bruno</option><option>Henrico</option><option>Pedro</option><option>Gubo</option></datalist>
+      <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(x.comprovante_url)}" placeholder="https://drive.google.com/…">
+        ${x.comprovante_url ? `<a class="small ouro" href="${esc(x.comprovante_url)}" target="_blank" rel="noopener">Abrir comprovante ↗</a>` : ''}</div>
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
     </form>`, (el) => {
     const setCats = () => { const arr = tipo === 'entrada' ? CAT_ENTRADA : CAT_SAIDA; $('#cat', el).innerHTML = opts(arr, arr.includes(x.categoria) ? x.categoria : arr[0]); };
@@ -781,7 +1052,7 @@ function formCaixa(l = null) {
       const d = formData(e.target); const valor = toNum(d.valor);
       if (!valor || valor <= 0) return toast('Valor inválido');
       const reg = { tipo, valor, data: d.data, categoria: d.categoria, descricao: d.descricao.trim() || null, forma_pagamento: d.forma_pagamento || null,
-        colecao: d.colecao.trim() || null, pessoa: d.pessoa.trim() || null, pedido_id: x.pedido_id || null };
+        colecao: d.colecao.trim() || null, pessoa: d.pessoa.trim() || null, pedido_id: x.pedido_id || null, comprovante_url: d.comprovante_url.trim() || null };
       const r = editando ? await sb.from('central_caixa').update(reg).eq('id', x.id) : await sb.from('central_caixa').insert(reg);
       if (r.error) return erro(r.error);
       closeSheet(); toast('Lançamento salvo'); renderView();

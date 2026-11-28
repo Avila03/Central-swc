@@ -240,3 +240,15 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
   background:linear-gradient(90deg,rgba(176,151,50,.14),rgba(176,151,50,.03));cursor:pointer}
 .alerta .badge{margin:0;min-width:28px;height:28px;font-size:14px}
 .alerta>div{flex:1}
+
+/* ===== importar catálogo ===== */
+.cat-prod{border:1px solid var(--linha-2);border-radius:10px;margin-bottom:6px;background:var(--deep)}
+.cat-prod summary{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;list-style:none}
+.cat-prod summary::-webkit-details-marker{display:none}
+.cat-prod summary .s{margin-left:auto;font-size:12px;color:var(--mute)}
+.cat-prod[open] summary{border-bottom:1px solid var(--linha-2)}
+.cat-vars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 12px;padding:10px 12px 12px 36px}
+.cat-vars label{font-size:13.5px;display:flex;align-items:center;gap:6px;cursor:pointer}
+.cat-vars label.ja{color:var(--mute);cursor:default}
+.cat-prod input[type=checkbox]{accent-color:var(--ouro);width:16px;height:16px}
+@media (max-width:899px){ .cat-vars{grid-template-columns:1fr 1fr} }

@@ -93,12 +93,12 @@ export async function formPedido(id = null) {
   ]);
   if (ri.error) return erro(ri.error); if (rp.error) return erro(rp.error);
   const itens = ri.data, p = rp.data || { canal: 'Instagram', status: 'Aberto', data: hoje(), frete: 0, desconto: 0, central_pedido_itens: [] };
-  let linhas = (p.central_pedido_itens || []).map(x => ({ item_id: x.item_id || '', descricao: x.descricao, quantidade: x.quantidade, preco_unit: x.preco_unit }));
+  let linhas = (p.central_pedido_itens || []).map(x => ({ id: x.id, item_id: x.item_id || '', descricao: x.descricao, quantidade: x.quantidade, preco_unit: x.preco_unit }));
   if (!linhas.length) linhas.push({ item_id: '', descricao: '', quantidade: 1, preco_unit: '' });
   const vendaveis = itens.filter(i => i.categoria === 'Peça pronta').concat(itens.filter(i => i.categoria !== 'Peça pronta'));
   const optItens = (sel) => `<option value="">Item avulso (sem estoque)</option>` + vendaveis.map(i => `<option value="${i.id}" ${i.id === sel ? 'selected' : ''}>${esc(nomeItem(i))} (${num(i.quantidade)})</option>`).join('');
 
-  const linhaHTML = (l, k) => `<div class="oi" data-k="${k}">
+  const linhaHTML = (l, k) => `<div class="oi" data-k="${k}" data-id="${l.id || ''}">
       <div><select data-c="item_id">${optItens(l.item_id)}</select>
       <input data-c="descricao" placeholder="Descrição" value="${esc(l.descricao)}" style="margin-top:4px;${l.item_id ? 'display:none' : ''}"></div>
       <input data-c="quantidade" inputmode="decimal" value="${fmtIn(l.quantidade)}" placeholder="Qtd">
@@ -136,7 +136,7 @@ export async function formPedido(id = null) {
       ${id ? '<button type="button" class="btn ghost block" id="caixa" style="margin-top:10px">Lançar recebimento no caixa</button>' : ''}
     </form>`, (el) => {
     const box = $('#linhas', el);
-    const ler = () => { linhas = [...box.querySelectorAll('.oi')].map(r => ({ item_id: r.querySelector('[data-c=item_id]').value, descricao: r.querySelector('[data-c=descricao]').value, quantidade: r.querySelector('[data-c=quantidade]').value, preco_unit: r.querySelector('[data-c=preco_unit]').value })); };
+    const ler = () => { linhas = [...box.querySelectorAll('.oi')].map(r => ({ id: r.dataset.id || null, item_id: r.querySelector('[data-c=item_id]').value, descricao: r.querySelector('[data-c=descricao]').value, quantidade: r.querySelector('[data-c=quantidade]').value, preco_unit: r.querySelector('[data-c=preco_unit]').value })); };
     const calc = () => { ler(); const f = $('#f', el); const t = linhas.reduce((s, l) => s + (toNum(l.quantidade) || 0) * (toNum(l.preco_unit) || 0), 0) + (toNum(f.frete.value) || 0) - (toNum(f.desconto.value) || 0); $('#tot', el).textContent = brl(t); return t; };
     const bind = () => {
       box.querySelectorAll('.oi').forEach(r => {
@@ -160,7 +160,7 @@ export async function formPedido(id = null) {
       const d = formData(e.target);
       const validas = linhas.map(l => {
         const it = itens.find(i => i.id === l.item_id);
-        return { item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0 };
+        return { id: l.id || null, item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0 };
       }).filter(l => l.descricao && l.quantidade > 0);
       if (!validas.length) return toast('Adicione pelo menos uma peça');
       const reg = { data: d.data, canal: d.canal, status: d.status, atendimento: d.atendimento, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
@@ -169,17 +169,28 @@ export async function formPedido(id = null) {
       try {
         let pid = id;
         if (id) {
-          const antigos = p.central_pedido_itens.map(x => ({ item_id: x.item_id, descricao: x.descricao, quantidade: Number(x.quantidade), preco_unit: Number(x.preco_unit) }));
-          const mudouItens = JSON.stringify(antigos) !== JSON.stringify(validas.map(v => ({ ...v, quantidade: Number(v.quantidade), preco_unit: Number(v.preco_unit) })));
-          const { error } = await sb.from('central_pedidos').update(reg).eq('id', id); if (error) throw error;
-          if (mudouItens) {
-            const r1 = await sb.from('central_pedido_itens').delete().eq('pedido_id', id); if (r1.error) throw r1.error;
-            const r2 = await sb.from('central_pedido_itens').insert(validas.map(v => ({ ...v, pedido_id: id }))); if (r2.error) throw r2.error;
+          // grava só o que mudou: menos registros no log e o estoque ajusta apenas onde precisa
+          const mudPed = {};
+          for (const [k, v] of Object.entries(reg)) { const a = p[k]; if (['frete', 'desconto'].includes(k) ? Number(a) !== Number(v) : (a ?? null) !== (v ?? null)) mudPed[k] = v; }
+          if (Object.keys(mudPed).length) { const { error } = await sb.from('central_pedidos').update(mudPed).eq('id', id); if (error) throw error; }
+          const antigos = Object.fromEntries(p.central_pedido_itens.map(x => [x.id, x]));
+          const ficam = new Set(validas.filter(v => v.id).map(v => v.id));
+          const remover = Object.keys(antigos).filter(k => !ficam.has(k));
+          if (remover.length) { const r = await sb.from('central_pedido_itens').delete().in('id', remover); if (r.error) throw r.error; }
+          for (const v of validas.filter(v => v.id && antigos[v.id])) {
+            const a = antigos[v.id], mud = {};
+            if ((a.item_id || null) !== v.item_id) mud.item_id = v.item_id;
+            if (a.descricao !== v.descricao) mud.descricao = v.descricao;
+            if (Number(a.quantidade) !== Number(v.quantidade)) mud.quantidade = v.quantidade;
+            if (Number(a.preco_unit) !== Number(v.preco_unit)) mud.preco_unit = v.preco_unit;
+            if (Object.keys(mud).length) { const r = await sb.from('central_pedido_itens').update(mud).eq('id', v.id); if (r.error) throw r.error; }
           }
+          const novos = validas.filter(v => !v.id || !antigos[v.id]).map(({ id: _, ...v }) => ({ ...v, pedido_id: id }));
+          if (novos.length) { const r = await sb.from('central_pedido_itens').insert(novos); if (r.error) throw r.error; }
         } else {
           const { data: novo, error } = await sb.from('central_pedidos').insert(reg).select().single(); if (error) throw error;
           pid = novo.id;
-          const r2 = await sb.from('central_pedido_itens').insert(validas.map(v => ({ ...v, pedido_id: pid }))); if (r2.error) throw r2.error;
+          const r2 = await sb.from('central_pedido_itens').insert(validas.map(({ id: _, ...v }) => ({ ...v, pedido_id: pid }))); if (r2.error) throw r2.error;
         }
         closeSheet(); toast('Pedido salvo'); renderView();
         if (!id && reg.status === 'Pago' && await confirmar('Pedido pago. Lançar o recebimento no caixa agora?')) lancarRecebimento(pid);

@@ -8,3 +8,5 @@
 -- central_aviso_para_pedido(aviso) registra o pedido quando o dono decide e apaga o aviso.
 -- 2026-11-28 (migration central_orcamentos_metas): central_orcamentos (teto mensal por categoria),
 -- central_metas (mes, tipo vendas|pecas), índice único de SKU em central_itens.
+-- 2026-11-28 (central_pedido_item_update / central_pedido_item_menos_log): editar item ou quantidade de uma peça
+-- de pedido refaz a baixa no estoque; preço não mexe no estoque; vínculo mov_id só é gravado quando muda.

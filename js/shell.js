@@ -36,7 +36,7 @@ export function render() {
         <div class="e">${esc(state.user.email)}</div></div>
     </aside>
     <div>
-      <header class="mtop"><div class="b">${LET()}</div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
+      <header class="mtop"><div class="b">${LET()}</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
       <main class="main"><div class="wrap" id="view" aria-busy="true">${esqueleto(tab)}</div></main>
     </div>
   </div>

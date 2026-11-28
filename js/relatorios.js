@@ -61,7 +61,7 @@ export async function viewRelatorios(v) {
         <div><div class="eyebrow">Fechamento mensal · SWC Central</div><h1>${nomeMes}</h1>
         <div class="small mute">Gerado em ${dataHoraBR(new Date())} por ${esc(state.membro.nome)}</div></div>
       </header>
-      <section class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      <section class="kpis k4">
         <div class="card kpi"><div class="label">Entradas</div><div class="val ok">${brl(tE)}</div><div class="sub">${ent.length} lançamento(s)</div></div>
         <div class="card kpi"><div class="label">Saídas</div><div class="val erro">${brl(tS)}</div><div class="sub">${sai.length} lançamento(s)</div></div>
         <div class="card kpi"><div class="label">Resultado do mês</div><div class="val ${tE - tS < 0 ? 'erro' : ''}">${brl(tE - tS)}</div></div>

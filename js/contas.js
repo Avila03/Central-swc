@@ -20,7 +20,7 @@ export async function viewContas(v) {
 
   v.innerHTML = `
     ${pageHead('Assinaturas, compras, aluguéis e recebimentos', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
-    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+    <div class="kpis k4">
       <div class="card kpi"><div class="label">A pagar (pendente)</div><div class="val erro">${brl(soma(pend, 'pagar'))}</div><div class="sub">${pend.filter(c => c.tipo === 'pagar').length} conta(s)</div></div>
       <div class="card kpi"><div class="label">A receber (pendente)</div><div class="val ok">${brl(soma(pend, 'receber'))}</div><div class="sub">${pend.filter(c => c.tipo === 'receber').length} conta(s)</div></div>
       <div class="card kpi"><div class="label">Vencem em 7 dias</div><div class="val">${semana.length}</div><div class="sub">${brl(soma(semana, 'pagar'))} a pagar</div></div>

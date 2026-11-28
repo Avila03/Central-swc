@@ -30,7 +30,7 @@ export async function viewCaixa(v) {
 
   v.innerHTML = `
     ${pageHead('Entradas, saídas e aportes', 'Caixa', `<button class="btn ghost" id="col">Resultado por coleção</button><button class="btn primary" id="novo">+ Lançamento</button>`)}
-    <div class="kpis" style="grid-template-columns:1.4fr 1fr 1fr 1fr">
+    <div class="kpis k4 k4d">
       <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div><div class="sub">todos os lançamentos</div></div>
       <div class="card kpi"><div class="label">Entradas · ${nomeMes(f)}</div><div class="val ok">${brl(ent)}</div></div>
       <div class="card kpi"><div class="label">Saídas · ${nomeMes(f)}</div><div class="val erro">${brl(sai)}</div></div>

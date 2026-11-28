@@ -70,7 +70,7 @@ export function confirmar(msg, opcoes = {}) {
 export function esqueleto(tab) {
   const ln = (w, h = 12, mb = 10) => `<div class="sk" style="width:${w};height:${h}px;margin-bottom:${mb}px"></div>`;
   const head = `<div class="pagehead"><div>${ln('140px', 10, 10)}${ln('260px', 30, 0)}</div><div class="acts">${ln('120px', 36, 0)}${ln('120px', 36, 0)}</div></div>`;
-  const kpis = (n) => `<div class="kpis" style="grid-template-columns:repeat(${n},1fr)">${Array.from({ length: n }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 26, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>`;
+  const kpis = (n) => `<div class="kpis ${n === 4 ? 'k4' : ''}">${Array.from({ length: n }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 26, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>`;
   const tabela = (r) => `<div class="box"><div class="box-head">${ln('180px', 16, 0)}</div><div style="padding:6px 18px 12px">${Array.from({ length: r }, (_, i) => `<div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha-2)">${ln('12%', 12, 0)}${ln(30 + (i * 7) % 25 + '%', 12, 0)}<div style="flex:1"></div>${ln('14%', 12, 0)}</div>`).join('')}</div></div>`;
   const cards = `<div class="modelos">${Array.from({ length: 8 }, () => `<div class="modelo" style="cursor:default">${ln('70%', 16)}${ln('35%', 28)}${ln('55%', 10, 0)}</div>`).join('')}</div>`;
   if (tab === 'estoque') return head + `<div style="display:flex;gap:10px;margin-bottom:18px">${ln('90px', 32, 0)}${ln('120px', 32, 0)}${ln('110px', 32, 0)}</div>` + cards;

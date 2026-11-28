@@ -1,4 +1,4 @@
-const CACHE = 'swc-central-v15';
+const CACHE = 'swc-central-v16';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/js/aovivo.js', '/js/auth.js', '/js/caixa.js', '/js/calculadora.js', '/js/catalogo.js', '/js/contas.js', '/js/core.js', '/js/equipe.js', '/js/estoque.js', '/js/graficos.js', '/js/inicio.js', '/js/metas.js', '/js/pedidos.js', '/js/relatorios.js', '/js/rotas.js', '/js/shell.js', '/js/ui.js', '/js/versao.js', '/config.js', '/manifest.webmanifest', '/favicon.png', '/apple-touch-icon.png', '/assets/swc-emblema-160.webp', '/assets/swamp-chill-lettering.webp', '/assets/swc-raiz.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

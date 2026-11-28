@@ -2,14 +2,49 @@ import { pararTempoReal } from './aovivo.js';
 import { $, erro, esc, sb, state, toast } from './core.js';
 import { lerRota } from './rotas.js';
 import { render } from './shell.js';
-import { LET, formData } from './ui.js';
+import { LET, closeSheet, formData, openSheet, sheetHead } from './ui.js';
+
+// links que chegam por e-mail (confirmar conta / redefinir senha) voltam pro painel com dados no endereço
+function lerRetornoEmail() {
+  const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+  const erroLink = h.get('error_description') || q.get('error_description');
+  const tipo = h.get('type') || q.get('type');
+  if (erroLink) {
+    history.replaceState({}, '', location.pathname);
+    setTimeout(() => toast(/expired|invalid/i.test(erroLink) ? 'Esse link expirou ou já foi usado. Peça um novo.' : 'Link inválido: ' + erroLink, 6000), 300);
+  }
+  return tipo;
+}
+
+export function telaNovaSenha() {
+  openSheet(`${sheetHead('Defina sua nova senha', 'Redefinição de senha')}
+    <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="6" required autocomplete="new-password"></div>
+    <div class="field"><label>Repita a senha</label><input name="s2" type="password" minlength="6" required autocomplete="new-password"></div>
+    <div class="actions"><button class="btn" type="submit">Salvar nova senha</button></div></form>`, (el) => {
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault(); const d = formData(e.target);
+      if (d.s !== d.s2) return toast('As senhas não são iguais');
+      const { error } = await sb.auth.updateUser({ password: d.s });
+      if (error) return erro(error);
+      closeSheet(); toast('Senha alterada. Você já está dentro do painel.');
+    };
+  });
+}
 
 export async function iniciar() {
+  const tipoLink = lerRetornoEmail();
+  let recuperacao = tipoLink === 'recovery';
+  sb.auth.onAuthStateChange((evento, s) => {
+    if (evento === 'PASSWORD_RECOVERY') { recuperacao = true; if (state.membro) telaNovaSenha(); }
+    if (!s) { pararTempoReal(); state.user = null; state.membro = null; renderLogin(); }
+  });
   const { data: { session } } = await sb.auth.getSession();
-  sb.auth.onAuthStateChange((_e, s) => { if (!s) { pararTempoReal(); state.user = null; state.membro = null; renderLogin(); } });
+  if (location.hash.includes('access_token')) history.replaceState({}, '', location.pathname + location.search);
   if (!session) return renderLogin();
+  if (tipoLink === 'signup') setTimeout(() => toast('E-mail confirmado. Bem-vindo ao SWC Central.', 4500), 600);
   state.user = session.user;
   await carregarMembro();
+  if (recuperacao && state.membro) telaNovaSenha();
 }
 
 export async function carregarMembro() {

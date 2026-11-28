@@ -13,6 +13,8 @@ export const ICON = {
   contas: '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="M9 15l2 2 4-4"/></svg>',
   calculadora: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 19h.01M12 19h.01"/></svg>',
   relatorios: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
+  notion: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 16V8l7 8V8"/></svg>',
+  tarefas: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>',
   conta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
 };
 
@@ -44,7 +46,26 @@ export const opts = (arr, sel) => arr.map(o => `<option ${o === sel ? 'selected'
 
 export const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
-export async function confirmar(msg) { return window.confirm(msg); }
+// janela de confirmação na identidade SWC (Enter confirma, Esc cancela)
+export function confirmar(msg, opcoes = {}) {
+  const verbo = (msg.match(/^(Excluir|Remover|Dispensar|Cancelar)/) || [])[1];
+  const perigo = opcoes.perigo ?? !!verbo;
+  const ok = opcoes.ok || (verbo ? (verbo === 'Cancelar' ? 'Sim, cancelar' : verbo) : 'Confirmar');
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.className = 'dlg';
+    el.innerHTML = `<div class="dlg-bg"></div><div class="dlg-card" role="alertdialog" aria-modal="true">
+      <div class="dlg-icone ${perigo ? 'perigo' : ''}">${perigo ? '!' : '?'}</div>
+      <p>${esc(msg)}</p>
+      <div class="dlg-acoes"><button class="btn ghost" data-r="0">Voltar</button><button class="btn ${perigo ? 'perigo' : ''}" data-r="1">${esc(ok)}</button></div></div>`;
+    const fim = (r) => { document.removeEventListener('keydown', tecla, true); el.remove(); resolve(r); };
+    const tecla = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); fim(false); } else if (e.key === 'Enter') { e.preventDefault(); fim(true); } };
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-r]'); if (b) fim(b.dataset.r === '1'); else if (e.target.classList.contains('dlg-bg')) fim(false); });
+    document.addEventListener('keydown', tecla, true);
+    document.body.appendChild(el);
+    setTimeout(() => el.querySelector('[data-r="1"]').focus(), 30);
+  });
+}
 
 export function esqueleto(tab) {
   const ln = (w, h = 12, mb = 10) => `<div class="sk" style="width:${w};height:${h}px;margin-bottom:${mb}px"></div>`;

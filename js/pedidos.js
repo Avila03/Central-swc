@@ -56,15 +56,20 @@ export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl
       <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`;
   }).join('')}</tbody></table></div>`;
 
+export const pedidosPag = { limite: 100 };
 export async function viewPedidos(v) {
-  const [{ data, error }, avisos] = await Promise.all([
-    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
-    carregarAvisos(),
-  ]);
-  if (error) throw error;
-  const filtros = ['Ativos', 'Todos', ...STATUS];
   const f = state.filtros.pedidos, q = state.busca.toLowerCase();
-  const lista = data.filter(p => (f === 'Todos' || (f === 'Ativos' ? !['Entregue', 'Cancelado'].includes(p.status) : p.status === f)) &&
+  // filtra no banco; "Ativos" vem completo, os demais em páginas (busca amplia a página)
+  let qr = sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false });
+  if (f === 'Ativos') qr = qr.not('status', 'in', '(Entregue,Cancelado)');
+  else if (f !== 'Todos') qr = qr.eq('status', f);
+  const limite = q ? 1000 : pedidosPag.limite;
+  if (f !== 'Ativos') qr = qr.limit(limite);
+  const [{ data, error }, avisos] = await Promise.all([qr, carregarAvisos()]);
+  if (error) throw error;
+  const temMais = f !== 'Ativos' && data.length === limite;
+  const filtros = ['Ativos', 'Todos', ...STATUS];
+  const lista = data.filter(p =>
     (!q || [p.numero, p.cliente_nome, p.cliente_contato, p.canal, ...(p.central_pedido_itens || []).map(x => x.descricao)].join(' ').toLowerCase().includes(q)));
   v.innerHTML = `
     ${pageHead('Site, Instagram, WhatsApp e feiras', 'Pedidos', `<button class="btn primary" id="novo">+ Novo pedido</button>`)}
@@ -74,8 +79,10 @@ export async function viewPedidos(v) {
       <div class="chips">${filtros.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <span class="count">${lista.length} pedidos · ${brl(lista.filter(p => p.status !== 'Cancelado').reduce((s, p) => s + totalPedido(p), 0))}</span>
     </div>
-    <div class="box">${lista.length ? tabelaPedidos(lista) : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
+    <div class="box">${lista.length ? tabelaPedidos(lista) : '<div class="empty">Nenhum pedido aqui.</div>'}
+      ${temMais ? '<div style="padding:12px;text-align:center"><button class="btn ghost sm" id="mais-ped">Carregar mais 100</button></div>' : ''}</div>`;
   bindHead(v); bindBusca(v, () => viewPedidos(v)); bindAvisos(v, avisos);
+  const mais = $('#mais-ped'); if (mais) mais.onclick = () => { pedidosPag.limite += 100; viewPedidos(v); };
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
   $('#novo').onclick = () => formPedido();

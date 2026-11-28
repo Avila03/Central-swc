@@ -17,6 +17,7 @@ export const TABS = () => [
   ['sep'], ['equipe', 'Equipe'], ...(state.membro.papel === 'dono' ? [['log', 'Log de atividades']] : []), ['conta', 'Minha conta'],
 ];
 
+export const NOTION = { organizacao: 'https://www.notion.so/41fb54ab0a5f812d9a92f6ea2999d48a', tarefas: 'https://www.notion.so/41fb54ab0a5f816ebaa9f6a72822b326' };
 export const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['mais', 'Mais']];
 
 export function render() {
@@ -28,6 +29,9 @@ export function render() {
       <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div></div>
       <nav class="menu">${TABS().map(([k, l]) => k === 'sep' ? '<div class="sep"></div>' :
         `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
+      <div class="notion"><div class="eyebrow" style="margin:0 0 6px 12px">Notion</div>
+        <a href="${NOTION.organizacao}" target="_blank" rel="noopener">${ICON.notion}Organização<span>↗</span></a>
+        <a href="${NOTION.tarefas}" target="_blank" rel="noopener">${ICON.tarefas}Tarefas SWC<span>↗</span></a></div>
       <div class="quem"><div class="n">${esc(state.membro.nome)} <span class="pill ${state.membro.papel === 'dono' ? 'ouro' : ''}" style="margin-left:4px">${state.membro.papel === 'dono' ? 'Dono' : 'Sócio'}</span></div>
         <div class="e">${esc(state.user.email)}</div></div>
     </aside>

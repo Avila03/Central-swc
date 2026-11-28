@@ -2,7 +2,7 @@ import { formCaixa } from './caixa.js';
 import { formConta } from './contas.js';
 import { $, brl, dataBR, erro, esc, hoje, mesAtual, num, sb, state } from './core.js';
 import { detalheItem, ehBaixo, formItem, formMovimento, nomeItem } from './estoque.js';
-import { mesesAte, serieMensal, svgBarras, svgLinha } from './graficos.js';
+import { svgBarras, svgLinha } from './graficos.js';
 import { barraMeta, blocoOrcamento, formMetas, formOrcamentos, metaDoMes } from './metas.js';
 import { carregarAvisos, formPedido, tabelaPedidos, totalPedido } from './pedidos.js';
 import { irPara } from './rotas.js';
@@ -10,20 +10,25 @@ import { bindHead, fab, pageHead } from './ui.js';
 
 export async function viewInicio(v) {
   const em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const [orcR, metasR, avisos, contas, cx, peds, itens] = await Promise.all([
+  const mes = mesAtual(), ini = mes + '-01';
+  const [orcR, metasR, avisos, contas, cx, cxMes, saldoR, serieR, peds, itens] = await Promise.all([
     sb.from('central_orcamentos').select('*'),
     sb.from('central_metas').select('*'),
     carregarAvisos(),
     sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em7).order('vencimento').then(r => r).catch(e => ({ error: e })),
-    sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
-    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,origem,atendimento,central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
+    sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).limit(6),
+    sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
+    sb.rpc('central_saldo'),
+    sb.rpc('central_serie', { p_ate: mes, p_n: 6 }),
+    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,origem,atendimento,central_pedido_itens(quantidade,preco_unit,descricao)')
+      .or(`status.not.in.(Entregue,Cancelado),data.gte.${ini}`).order('numero', { ascending: false }),
     sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,estoque_minimo,unidade,custo_unitario,categoria'),
   ]);
   if (cx.error) throw cx.error; if (peds.error) throw peds.error; if (itens.error) throw itens.error; if (contas.error) throw contas.error; if (orcR.error) throw orcR.error; if (metasR.error) throw metasR.error;
+  for (const r of [cxMes, saldoR, serieR]) if (r.error) throw r.error;
 
-  const saldo = cx.data.reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
-  const mes = mesAtual();
-  const doMes = cx.data.filter(l => l.data.startsWith(mes));
+  const saldo = Number(saldoR.data) || 0;
+  const doMes = cxMes.data;
   const entMes = doMes.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
   const saiMes = doMes.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
   const abertos = peds.data.filter(p => !['Entregue', 'Cancelado'].includes(p.status));
@@ -60,7 +65,7 @@ export async function viewInicio(v) {
         </div>
         <div class="box">
           <div class="box-head"><h2>Evolução · 6 meses</h2><button class="btn ghost sm" data-go="relatorios">Relatórios</button></div>
-          <div class="cols2" style="gap:0">${(() => { const ms = mesesAte(mes, 6), sr = serieMensal(ms, cx.data, peds.data);
+          <div class="cols2" style="gap:0">${(() => { const ms = serieR.data.map(x => x.mes), sr = { e: serieR.data.map(x => Number(x.entradas)), sx: serieR.data.map(x => Number(x.saidas)), v: serieR.data.map(x => Number(x.vendas)) };
             return `<div style="padding:14px 16px 10px;border-right:1px solid var(--linha-2)"><div class="small mute" style="margin-bottom:4px">Entradas × saídas</div>${svgBarras(ms, sr.e, sr.sx)}</div>
               <div style="padding:14px 16px 10px"><div class="small mute" style="margin-bottom:4px">Vendas</div>${svgLinha(ms, sr.v, metaV)}</div>`; })()}</div>
         </div>

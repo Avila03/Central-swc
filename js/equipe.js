@@ -2,6 +2,7 @@ import { $, brl, dataHoraBR, erro, esc, num, sb, state, toast } from './core.js'
 import { nomeItem } from './estoque.js';
 import { irPara } from './rotas.js';
 import { render } from './shell.js';
+import { NOTION } from './shell.js';
 import { bindHead, confirmar, formData, pageHead } from './ui.js';
 
 export async function viewMais(v) {
@@ -13,6 +14,8 @@ export async function viewMais(v) {
       <div class="lm" data-go="relatorios"><div>Relatórios<div class="small mute">Fechamento do mês em PDF</div></div><span class="ouro">›</span></div>
       <div class="lm" data-go="equipe"><div>Equipe<div class="small mute">${dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso'}</div></div><span class="ouro">›</span></div>
       ${dono ? '<div class="lm" data-go="log"><div>Log de atividades<div class="small mute">Tudo que foi criado, editado ou excluído</div></div><span class="ouro">›</span></div>' : ''}
+      <a class="lm" href="${NOTION.organizacao}" target="_blank" rel="noopener" style="text-decoration:none"><div>Notion · Organização<div class="small mute">Abre no Notion</div></div><span class="ouro">↗</span></a>
+      <a class="lm" href="${NOTION.tarefas}" target="_blank" rel="noopener" style="text-decoration:none"><div>Notion · Tarefas SWC<div class="small mute">Abre no Notion</div></div><span class="ouro">↗</span></a>
       <div class="lm" data-go="conta"><div>Minha conta<div class="small mute">Senha e sair</div></div><span class="ouro">›</span></div>
     </div>`;
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));

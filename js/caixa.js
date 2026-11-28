@@ -3,19 +3,28 @@ import { barraOrc, blocoOrcamento, formOrcamentos } from './metas.js';
 import { renderView } from './shell.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
+export const caixaPag = { limite: 200 };
 export async function viewCaixa(v) {
-  const [{ data, error }, orcR] = await Promise.all([
-    sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
-    sb.from('central_orcamentos').select('*'),
-  ]);
-  if (error) throw error; if (orcR.error) throw orcR.error;
-  const meses = [...new Set([mesAtual(), ...data.map(l => l.data.slice(0, 7))])].sort().reverse();
   const f = state.filtros.caixa;
-  const lista = f === 'Tudo' ? data : data.filter(l => l.data.startsWith(f));
-  const ent = lista.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
-  const sai = lista.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
-  const saldo = data.reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
-  const porCat = {}; lista.filter(l => l.tipo === 'saida').forEach(l => porCat[l.categoria] = (porCat[l.categoria] || 0) + Number(l.valor));
+  const limite = caixaPag.limite;
+  // carrega só o mês escolhido; em "Tudo", a tabela vem em páginas e os totais só com valor/categoria
+  const fimMes = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).toLocaleDateString('en-CA'); };
+  let q = sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false });
+  q = f === 'Tudo' ? q.limit(limite) : q.gte('data', f + '-01').lte('data', fimMes(f));
+  const [{ data, error }, orcR, saldoR, mesesR, totR] = await Promise.all([
+    q, sb.from('central_orcamentos').select('*'), sb.rpc('central_saldo'), sb.rpc('central_meses'),
+    f === 'Tudo' ? sb.from('central_caixa').select('tipo,valor,categoria') : Promise.resolve({ data: null }),
+  ]);
+  for (const r of [orcR, saldoR, mesesR, totR]) if (r.error) throw r.error;
+  if (error) throw error;
+  const meses = [...new Set([mesAtual(), ...(mesesR.data || []).map(m => typeof m === 'string' ? m : Object.values(m)[0])])].sort().reverse();
+  const lista = data;
+  const base = totR.data || data;
+  const ent = base.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
+  const sai = base.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
+  const saldo = Number(saldoR.data) || 0;
+  const temMais = f === 'Tudo' && data.length === limite;
+  const porCat = {}; base.filter(l => l.tipo === 'saida').forEach(l => porCat[l.categoria] = (porCat[l.categoria] || 0) + Number(l.valor));
   const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
   const nomeMes = (m) => m === 'Tudo' ? 'Tudo' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
 
@@ -28,7 +37,7 @@ export async function viewCaixa(v) {
       <div class="card kpi"><div class="label">Resultado · ${nomeMes(f)}</div><div class="val ${ent - sai < 0 ? 'erro' : ''}">${brl(ent - sai)}</div></div>
     </div>
     <div class="toolbar"><div class="chips">${[...meses, 'Tudo'].map(m => `<button class="chip ${m === f ? 'on' : ''}" data-m="${m}">${nomeMes(m)}</button>`).join('')}</div>
-      <span class="count">${lista.length} lançamentos</span></div>
+      <span class="count">${f === 'Tudo' ? base.length : lista.length} lançamentos${temMais ? ` · mostrando ${lista.length}` : ''}</span></div>
     <div class="cols">
       <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
           <th>Data</th><th>Descrição</th><th class="hide-m">Categoria</th><th class="hide-m">Coleção</th><th class="hide-m">Pessoa</th><th class="hide-m">Forma</th><th class="r">Valor</th></tr></thead><tbody>
@@ -37,7 +46,7 @@ export async function viewCaixa(v) {
           <td class="hide-m"><span class="pill">${esc(l.categoria)}</span></td><td class="hide-m mute">${esc(l.colecao || '—')}</td>
           <td class="hide-m mute">${esc(l.pessoa || '—')}</td><td class="hide-m mute">${esc(l.forma_pagamento || '—')}</td>
           <td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}
-        </tbody></table></div>` : '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>
+        </tbody></table></div>${temMais ? '<div style="padding:12px;text-align:center"><button class="btn ghost sm" id="mais-cx">Carregar mais 200</button></div>' : ''}` : '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>
       <div class="box"><div class="box-head"><h2>${f === 'Tudo' ? 'Para onde foi' : 'Orçamento · ' + nomeMes(f)}</h2><button class="btn ghost sm" id="orc">Definir orçamento</button></div>
         ${f === 'Tudo' ? (cats.length ? `<div style="padding:16px 18px">${cats.map(([c, val]) => barraOrc(c, val, null, cats[0][1])).join('')}</div>` : '<div class="empty">Sem saídas.</div>') : blocoOrcamento(orcR.data, porCat)}
       </div>
@@ -45,7 +54,8 @@ export async function viewCaixa(v) {
   bindHead(v);
   v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { state.filtros.caixa = b.dataset.m; viewCaixa(v); });
   v.querySelectorAll('[data-cx]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formCaixa(data.find(l => l.id === r.dataset.cx)); });
-  $('#col').onclick = () => resumoColecoes(data);
+  $('#col').onclick = async () => { const r = await sb.from('central_caixa').select('tipo,valor,categoria,colecao'); if (r.error) return erro(r.error); resumoColecoes(r.data); };
+  const mais = $('#mais-cx'); if (mais) mais.onclick = () => { caixaPag.limite += 200; viewCaixa(v); };
   $('#orc').onclick = () => formOrcamentos();
   $('#novo').onclick = () => formCaixa();
   fab(() => formCaixa());

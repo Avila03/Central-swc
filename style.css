@@ -311,3 +311,26 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
 /* ===== carregamento ===== */
 .sk{border-radius:7px;background:linear-gradient(90deg,rgba(240,230,208,.05) 0%,rgba(240,230,208,.11) 40%,rgba(240,230,208,.05) 80%);background-size:300% 100%;animation:brilho 1.3s ease-in-out infinite;flex:none;max-width:100%}
 @keyframes brilho{0%{background-position:100% 0}100%{background-position:-100% 0}}
+
+/* ===== janela de confirmação ===== */
+.dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+.dlg-bg{position:absolute;inset:0;background:rgba(3,12,7,.66);backdrop-filter:blur(3px)}
+.dlg-card{position:relative;width:min(420px,100%);background:var(--panel);border:1px solid var(--linha);border-radius:18px;padding:24px 22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:pop .16s ease}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.dlg-icone{width:46px;height:46px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 22px var(--serif);color:var(--ouro);border:1px solid rgba(176,151,50,.55);background:rgba(176,151,50,.1)}
+.dlg-icone.perigo{color:var(--erro);border-color:#7a3d35;background:rgba(217,119,106,.1)}
+.dlg-card p{margin:0 0 20px;font-size:15px;line-height:1.5}
+.dlg-acoes{display:flex;gap:10px}
+.dlg-acoes .btn{flex:1;padding:11px}
+.btn.perigo{background:#a8473b;border-color:#a8473b;color:#fff}
+.btn.perigo:hover{background:#bf5446;border-color:#bf5446}
+
+/* ===== atalhos do Notion ===== */
+.side .notion{margin-top:18px;padding-top:14px;border-top:1px solid var(--linha);position:relative;z-index:1}
+.side .notion a{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:10px;color:var(--mute);text-decoration:none;font-size:14px}
+.side .notion a svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;flex:none}
+.side .notion a span{margin-left:auto;font-size:12px;opacity:.6}
+.side .notion a:hover{background:rgba(240,230,208,.05);color:var(--ivory)}
+.side .quem{margin-top:auto}
+.side .notion{margin-top:auto}
+.side .notion + .quem{margin-top:14px}

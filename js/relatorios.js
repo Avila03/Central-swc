@@ -8,28 +8,34 @@ import { bindHead, pageHead } from './ui.js';
 export const relState = { mes: null };
 
 export async function viewRelatorios(v) {
-  const [cxAll, peds, itens, contas, orcR, metasR] = await Promise.all([
-    sb.from('central_caixa').select('*').order('data'),
-    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero'),
-    sb.from('central_itens').select('*').order('categoria').order('nome'),
-    sb.from('central_contas').select('*').order('vencimento'),
-    sb.from('central_orcamentos').select('*'),
-    sb.from('central_metas').select('*'),
-  ]);
-  for (const r of [cxAll, peds, itens, contas, orcR, metasR]) if (r.error) throw r.error;
-  const meses = [...new Set([mesAtual(), ...cxAll.data.map(l => l.data.slice(0, 7)), ...peds.data.map(p => p.data.slice(0, 7))])].sort().reverse();
+  const mesesR = await sb.rpc('central_meses');
+  if (mesesR.error) throw mesesR.error;
+  const meses = [...new Set([mesAtual(), ...(mesesR.data || []).map(m => typeof m === 'string' ? m : Object.values(m)[0])])].sort().reverse();
   const mes = relState.mes && meses.includes(relState.mes) ? relState.mes : meses[0];
   const nomeMes = (t => t.charAt(0).toUpperCase() + t.slice(1))(new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
-  const fimMes = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).toLocaleDateString('en-CA');
-  const cx = cxAll.data.filter(l => l.data.startsWith(mes));
+  const iniMes = mes + '-01', fimMes = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).toLocaleDateString('en-CA');
+  // só o mês escolhido + resumos calculados no banco
+  const [cxR, peds, itens, contas, orcR, metasR, saldoR, serieR] = await Promise.all([
+    sb.from('central_caixa').select('*').gte('data', iniMes).lte('data', fimMes).order('data'),
+    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').gte('data', iniMes).lte('data', fimMes).order('numero'),
+    sb.from('central_itens').select('quantidade,custo_unitario,categoria,estoque_minimo'),
+    sb.from('central_contas').select('*').gte('vencimento', iniMes).lte('vencimento', fimMes).order('vencimento'),
+    sb.from('central_orcamentos').select('*'),
+    sb.from('central_metas').select('*'),
+    sb.rpc('central_saldo', { p_ate: fimMes }),
+    sb.rpc('central_serie', { p_ate: mes, p_n: 6 }),
+  ]);
+  for (const r of [cxR, peds, itens, contas, orcR, metasR, saldoR, serieR]) if (r.error) throw r.error;
+  const cxAll = { data: cxR.data };
+  const cx = cxR.data;
   const ent = cx.filter(l => l.tipo === 'entrada'), sai = cx.filter(l => l.tipo === 'saida');
   const tE = ent.reduce((s, l) => s + Number(l.valor), 0), tS = sai.reduce((s, l) => s + Number(l.valor), 0);
-  const saldoFim = cxAll.data.filter(l => l.data <= fimMes).reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
+  const saldoFim = Number(saldoR.data) || 0;
   const agrupa = (arr) => Object.entries(arr.reduce((o, l) => (o[l.categoria] = (o[l.categoria] || 0) + Number(l.valor), o), {})).sort((a, b) => b[1] - a[1]);
   const pm = peds.data.filter(p => p.data.startsWith(mes));
   const pmValidos = pm.filter(p => p.status !== 'Cancelado');
   const pecas = pmValidos.reduce((s, p) => s + (p.central_pedido_itens || []).reduce((a, x) => a + Number(x.quantidade), 0), 0);
-  const ult6 = mesesAte(mes, 6), serie = serieMensal(ult6, cxAll.data, peds.data);
+  const ult6 = serieR.data.map(x => x.mes), serie = { e: serieR.data.map(x => Number(x.entradas)), sx: serieR.data.map(x => Number(x.saidas)), v: serieR.data.map(x => Number(x.vendas)) };
   const vendasM = serie.v.at(-1), vendasAnt = serie.v.at(-2);
   const metaV = metaDoMes(metasR.data, mes, 'vendas');
   const gastosM = {}; cxAll.data.filter(l => l.tipo === 'saida' && l.data.startsWith(mes)).forEach(l => gastosM[l.categoria] = (gastosM[l.categoria] || 0) + Number(l.valor));

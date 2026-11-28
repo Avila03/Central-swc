@@ -260,6 +260,12 @@ async function viewInicio(v) {
           ${abertos.length ? tabelaPedidos(abertos.slice(0, 8)) : '<div class="empty">Nenhum pedido em aberto.</div>'}
         </div>
         <div class="box">
+          <div class="box-head"><h2>Evolução · 6 meses</h2><button class="btn ghost sm" data-go="relatorios">Relatórios</button></div>
+          <div class="cols2" style="gap:0">${(() => { const ms = mesesAte(mes, 6), sr = serieMensal(ms, cx.data, peds.data);
+            return `<div style="padding:14px 16px 10px;border-right:1px solid var(--linha-2)"><div class="small mute" style="margin-bottom:4px">Entradas × saídas</div>${svgBarras(ms, sr.e, sr.sx)}</div>
+              <div style="padding:14px 16px 10px"><div class="small mute" style="margin-bottom:4px">Vendas</div>${svgLinha(ms, sr.v, metaV)}</div>`; })()}</div>
+        </div>
+        <div class="box">
           <div class="box-head"><h2>Últimos lançamentos</h2><button class="btn ghost sm" data-go="caixa">Caixa</button></div>
           ${cx.data.length ? `<div class="list-mini">${cx.data.slice(0, 6).map(l => `<div class="lm" data-cx="${l.id}"><div><div>${esc(l.descricao || l.categoria)}</div><div class="small mute">${dataBR(l.data)} · ${esc(l.categoria)}</div></div><div class="num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Nenhum lançamento ainda.</div>'}
         </div>
@@ -919,6 +925,60 @@ async function viewCalculadora(v) {
   $('#limpar').onclick = () => { salvarCalc(CALC_PADRAO); viewCalculadora(v); };
 }
 
+// ---------- GRÁFICOS (SVG) ----------
+const CORES = { ent: '#6fa35a', sai: '#c4655a', ouro: '#B09732', pizza: ['#B09732', '#77753C', '#6fa35a', '#c9b86a', '#8fa88a', '#c4655a', '#5b7d6a', '#d8c98a', '#a7865a', '#4f6b55'] };
+const mesesAte = (mes, n) => { const [y, m] = mes.split('-').map(Number); return Array.from({ length: n }, (_, i) => { const d = new Date(y, m - 1 - (n - 1 - i), 15); return d.toLocaleDateString('en-CA').slice(0, 7); }); };
+const rotMes = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
+const kfmt = (v) => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : String(Math.round(v));
+function escala(max) { if (max <= 0) return 100; const p = Math.pow(10, Math.floor(Math.log10(max))); const n = max / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+function svgBarras(meses, e, sx) {
+  const W = 560, H = 210, L = 40, B = 26, T = 10, top = escala(Math.max(...e, ...sx, 1)), ch = H - B - T, gw = (W - L - 10) / meses.length, bw = Math.min(24, gw / 3);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = top * k / 4, y = H - B - ch * k / 4; g += `<line x1="${L}" x2="${W - 6}" y1="${y}" y2="${y}" class="grid"/><text x="${L - 6}" y="${y + 3}" text-anchor="end" class="ax">${kfmt(v)}</text>`; }
+  meses.forEach((m, i) => {
+    const cx = L + gw * i + gw / 2, he = ch * e[i] / top, hs = ch * sx[i] / top;
+    g += `<rect x="${cx - bw - 2}" y="${H - B - he}" width="${bw}" height="${he}" rx="2" fill="${CORES.ent}"><title>Entradas ${rotMes(m)}: ${brl(e[i])}</title></rect>`;
+    g += `<rect x="${cx + 2}" y="${H - B - hs}" width="${bw}" height="${hs}" rx="2" fill="${CORES.sai}"><title>Saídas ${rotMes(m)}: ${brl(sx[i])}</title></rect>`;
+    g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" class="ax">${rotMes(m)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas por mês">${g}</svg>
+    <div class="leg"><span><i style="background:${CORES.ent}"></i>Entradas</span><span><i style="background:${CORES.sai}"></i>Saídas</span></div>`;
+}
+function svgLinha(meses, v, meta) {
+  const W = 560, H = 210, L = 40, B = 26, T = 16, top = escala(Math.max(...v, meta || 0, 1)), ch = H - B - T, gw = (W - L - 30) / Math.max(1, meses.length - 1);
+  const pts = v.map((x, i) => [L + 10 + gw * i, H - B - ch * x / top]);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const y = H - B - ch * k / 4; g += `<line x1="${L}" x2="${W - 6}" y1="${y}" y2="${y}" class="grid"/><text x="${L - 6}" y="${y + 3}" text-anchor="end" class="ax">${kfmt(top * k / 4)}</text>`; }
+  if (meta) { const y = H - B - ch * meta / top; g += `<line x1="${L}" x2="${W - 6}" y1="${y}" y2="${y}" stroke="${CORES.ent}" stroke-dasharray="4 4"/><text x="${W - 8}" y="${y - 4}" text-anchor="end" class="ax" style="fill:${CORES.ent}">meta ${kfmt(meta)}</text>`; }
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  g += `<path d="${d} L${pts.at(-1)[0].toFixed(1)},${H - B} L${pts[0][0].toFixed(1)},${H - B} Z" fill="${CORES.ouro}" opacity=".16"/><path d="${d}" fill="none" stroke="${CORES.ouro}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${CORES.ouro}"><title>${rotMes(meses[i])}: ${brl(v[i])}</title></circle><text x="${p[0]}" y="${H - 8}" text-anchor="middle" class="ax">${rotMes(meses[i])}</text>`; });
+  const ul = pts.at(-1); g += `<text x="${ul[0] - 6}" y="${ul[1] - 9}" text-anchor="end" class="ax forte">${brl(v.at(-1))}</text>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas por mês">${g}</svg>`;
+}
+function svgRosca(pares) {
+  const tot = pares.reduce((s, [, v]) => s + v, 0);
+  if (!tot) return '<div class="empty">Sem saídas no mês.</div>';
+  let a0 = -Math.PI / 2, g = '';
+  pares.forEach(([c, v], i) => {
+    const a1 = a0 + 2 * Math.PI * v / tot, big = a1 - a0 > Math.PI ? 1 : 0;
+    const p = (a) => `${(80 + 58 * Math.cos(a)).toFixed(2)},${(80 + 58 * Math.sin(a)).toFixed(2)}`;
+    g += pares.length === 1 ? `<circle cx="80" cy="80" r="58" fill="none" stroke="${CORES.pizza[0]}" stroke-width="26"/>`
+      : `<path d="M${p(a0)} A58,58 0 ${big},1 ${p(a1 - 0.002)}" fill="none" stroke="${CORES.pizza[i % 10]}" stroke-width="26"><title>${esc(c)}: ${brl(v)}</title></path>`;
+    a0 = a1;
+  });
+  g += `<text x="80" y="76" text-anchor="middle" class="ax">saídas</text><text x="80" y="94" text-anchor="middle" class="ax forte" style="font-size:13px">${brl(tot)}</text>`;
+  return `<div class="rosca"><svg class="chart" viewBox="0 0 160 160" width="160" height="160">${g}</svg><div class="rosca-leg">${pares.map(([c, v], i) =>
+    `<div><i style="background:${CORES.pizza[i % 10]}"></i><span>${esc(c)}</span><b class="num">${(v / tot * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%</b></div>`).join('')}</div></div>`;
+}
+function serieMensal(meses, cxAll, peds) {
+  const e = meses.map(m => cxAll.filter(l => l.tipo === 'entrada' && l.data.startsWith(m)).reduce((s, l) => s + Number(l.valor), 0));
+  const sx = meses.map(m => cxAll.filter(l => l.tipo === 'saida' && l.data.startsWith(m)).reduce((s, l) => s + Number(l.valor), 0));
+  const v = meses.map(m => peds.filter(p => p.status !== 'Cancelado' && p.data.startsWith(m)).reduce((s, p) => s + totalPedido(p), 0));
+  return { e, sx, v };
+}
+
 // ---------- RELATÓRIOS (PDF) ----------
 const relState = { mes: null };
 async function viewRelatorios(v) {
@@ -943,6 +1003,17 @@ async function viewRelatorios(v) {
   const pm = peds.data.filter(p => p.data.startsWith(mes));
   const pmValidos = pm.filter(p => p.status !== 'Cancelado');
   const pecas = pmValidos.reduce((s, p) => s + (p.central_pedido_itens || []).reduce((a, x) => a + Number(x.quantidade), 0), 0);
+  const ult6 = mesesAte(mes, 6), serie = serieMensal(ult6, cxAll.data, peds.data);
+  const vendasM = serie.v.at(-1), vendasAnt = serie.v.at(-2);
+  const metaV = metaDoMes(metasR.data, mes, 'vendas');
+  const gastosM = {}; cxAll.data.filter(l => l.tipo === 'saida' && l.data.startsWith(mes)).forEach(l => gastosM[l.categoria] = (gastosM[l.categoria] || 0) + Number(l.valor));
+  const estour = orcR.data.filter(o => (gastosM[o.categoria] || 0) > Number(o.valor)).map(o => `${o.categoria} passou do teto em ${brl(gastosM[o.categoria] - Number(o.valor))}`);
+  const frases = [];
+  if (cxAll.data.some(l => l.data.startsWith(mes))) frases.push(`${nomeMes.split(' ')[0]} fechou com resultado de ${brl(cxAll.data.filter(l => l.data.startsWith(mes)).reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0))}`);
+  if (vendasAnt > 0) { const d = (vendasM / vendasAnt - 1) * 100; frases.push(`vendas ${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}% ${d >= 0 ? 'acima' : 'abaixo'} do mês anterior`); }
+  else if (vendasM > 0) frases.push(`vendas de ${brl(vendasM)}`);
+  if (metaV) frases.push(vendasM >= metaV ? 'meta de vendas batida' : `faltaram ${brl(metaV - vendasM)} pra meta de vendas`);
+  const resumo = [frases.join(', '), ...estour].filter(Boolean).map(f => f.charAt(0).toUpperCase() + f.slice(1)).join('. ') + (frases.length || estour.length ? '.' : '');
   const porCanal = Object.entries(pmValidos.reduce((o, p) => (o[p.canal] = (o[p.canal] || 0) + totalPedido(p), o), {})).sort((a, b) => b[1] - a[1]);
   const contasMes = contas.data.filter(c => c.vencimento.startsWith(mes));
   const valorEstoque = itens.data.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
@@ -964,14 +1035,19 @@ async function viewRelatorios(v) {
         <div class="card kpi"><div class="label">Resultado do mês</div><div class="val ${tE - tS < 0 ? 'erro' : ''}">${brl(tE - tS)}</div></div>
         <div class="card kpi"><div class="label">Saldo no fim do mês</div><div class="val">${brl(saldoFim)}</div></div>
       </section>
+      ${resumo ? `<p class="resumo"><b>Resumo:</b> ${resumo}</p>` : ''}
+      <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Entradas × saídas · 6 meses</h2></div><div style="padding:14px 16px 10px">${svgBarras(ult6, serie.e, serie.sx)}</div></section>
+        <section class="box"><div class="box-head"><h2>Vendas mês a mês</h2></div><div style="padding:14px 16px 10px">${svgLinha(ult6, serie.v, metaV)}</div></section>
+      </div>
       <div class="cols2">
         <section class="box"><div class="box-head"><h2>Metas</h2></div><div style="padding:16px 18px 4px">
-          ${barraMeta('Vendas', pmValidos.reduce((s, p) => s + totalPedido(p), 0), metaDoMes(metasR.data, mes, 'vendas'), brl)}${barraMeta('Peças vendidas', pecas, metaDoMes(metasR.data, mes, 'pecas'), num)}</div></section>
+          ${barraMeta('Vendas', vendasM, metaV, brl)}${barraMeta('Peças vendidas', pecas, metaDoMes(metasR.data, mes, 'pecas'), num)}</div></section>
         <section class="box"><div class="box-head"><h2>Orçamento</h2></div>${blocoOrcamento(orcR.data, Object.fromEntries(agrupa(sai)))}</section>
       </div>
       <div class="cols2">
+        <section class="box"><div class="box-head"><h2>Para onde foram as saídas</h2></div>${svgRosca(agrupa(sai))}</section>
         <section class="box"><div class="box-head"><h2>Entradas por categoria</h2></div>${tabelaCat(agrupa(ent), 'ok')}</section>
-        <section class="box"><div class="box-head"><h2>Saídas por categoria</h2></div>${tabelaCat(agrupa(sai), 'erro')}</section>
       </div>
       <section class="box"><div class="box-head"><h2>Vendas</h2><span class="small mute">${pmValidos.length} pedido(s) · ${num(pecas)} peça(s) · ${brl(pmValidos.reduce((s, p) => s + totalPedido(p), 0))}${porCanal.length ? ' · ' + porCanal.map(([c, val]) => `${esc(c)} ${brl(val)}`).join(' · ') : ''}</span></div>
         ${pm.length ? `<table class="tbl"><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Canal</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>

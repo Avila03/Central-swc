@@ -552,7 +552,7 @@ function formItem(item = null, copiar = false) {
         <div class="field"><label>Coleção</label><input name="colecao" value="${esc(i.colecao)}" placeholder="Espécimes"></div>
         <div class="field"><label>SKU / código</label><input name="sku" value="${esc(copiar ? '' : i.sku)}"></div>
       </div>
-      <div class="grid2">
+      <div class="grid2" style="grid-template-columns:repeat(${editando ? 2 : 3},1fr)">
         ${editando ? '' : `<div class="field"><label>Qtd. inicial</label><input name="qtd_inicial" inputmode="decimal" placeholder="0"></div>`}
         <div class="field"><label>Unidade</label><input name="unidade" value="${esc(i.unidade || 'un')}"></div>
         <div class="field"><label>Estoque mínimo</label><input name="estoque_minimo" inputmode="decimal" value="${fmtIn(i.estoque_minimo ?? '')}" placeholder="0"></div>

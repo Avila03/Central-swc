@@ -339,3 +339,11 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
 @media (max-width:1180px){ .kpis.k4,.kpis.k4d{grid-template-columns:repeat(2,1fr)} .kpis.k4d .card.gold{grid-column:1/-1} }
 @media (max-width:899px){ .kpis.k4,.kpis.k4d{grid-template-columns:1fr 1fr} .mtop .aovivo{margin:0} }
 .mtop .aovivo{margin-left:auto;margin-right:10px}
+@media (max-width:899px){
+  .modelos{grid-template-columns:1fr 1fr;gap:10px}
+  .modelo{padding:12px;gap:6px}
+  .m-nome{font-size:15px}
+  .m-qtd .serif{font-size:24px}
+  .m-info{flex-direction:column;align-items:flex-start;gap:4px}
+  .m-rod{flex-direction:column;gap:2px}
+}

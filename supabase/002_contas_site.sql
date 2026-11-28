@@ -3,3 +3,6 @@
 -- central_caixa: comprovante_url
 -- central_contas + central_quitar_conta(id, data, forma, comprovante)
 -- trigger central_importar_pedido_site em swc_orders (paid_at, environment = production)
+-- Atualizado em 2026-11-28 (migration central_avisos_site):
+-- o gatilho em swc_orders agora só cria um aviso em central_avisos_site (nunca altera o pedido do site);
+-- central_aviso_para_pedido(aviso) registra o pedido quando o dono decide e apaga o aviso.

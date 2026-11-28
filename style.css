@@ -229,3 +229,14 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
   .rel-foot{border-top:1px solid #d8d2bf}
   .pill{border-color:#d8d2bf!important;color:#5d6b5f!important}
 }
+
+/* ===== avisos do site ===== */
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--ouro);color:#15200f;font:600 11.5px var(--sans);margin-left:auto}
+.box-head h2 .badge{margin-left:8px;vertical-align:middle}
+.mnav button{position:relative}
+.mnav .badge{position:absolute;top:0;right:8px;margin:0;min-width:17px;height:17px;font-size:10.5px}
+.avisos{border-color:rgba(176,151,50,.55)}
+.alerta{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:18px;border:1px solid rgba(176,151,50,.55);border-radius:var(--r);
+  background:linear-gradient(90deg,rgba(176,151,50,.14),rgba(176,151,50,.03));cursor:pointer}
+.alerta .badge{margin:0;min-width:28px;height:28px;font-size:14px}
+.alerta>div{flex:1}

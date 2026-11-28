@@ -183,6 +183,7 @@ function render() {
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.busca = ''; render(); window.scrollTo(0, 0); });
   $('#recarregar-m').onclick = () => renderView();
   renderView();
+  if (!['inicio', 'pedidos'].includes(tab)) carregarAvisos().catch(() => {});
 }
 
 async function renderView() {
@@ -210,7 +211,8 @@ function bindBusca(v, rerender) {
 // ---------- INÍCIO ----------
 async function viewInicio(v) {
   const em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const [contas, cx, peds, itens] = await Promise.all([
+  const [avisos, contas, cx, peds, itens] = await Promise.all([
+    carregarAvisos(),
     sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em7).order('vencimento').then(r => r).catch(e => ({ error: e })),
     sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
     sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,origem,atendimento,central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
@@ -236,6 +238,7 @@ async function viewInicio(v) {
   v.innerHTML = `
     ${pageHead(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), `${saud}, ${state.membro.nome}`,
       `<button class="btn ghost" id="a-cx">+ Lançamento</button><button class="btn primary" id="a-ped">+ Pedido</button>`)}
+    ${avisos.length ? `<div class="alerta" data-go="pedidos"><span class="badge">${avisos.length}</span><div><b>${avisos.length === 1 ? 'Novo pedido pago no site' : avisos.length + ' pedidos pagos no site'}</b><div class="small mute">${esc(avisos.map(a => a.cliente_nome || a.site_ref).join(', '))} · abra Pedidos pra decidir o que fazer</div></div><span class="ouro">›</span></div>` : ''}
     <div class="kpis">
       <div class="card gold kpi"><div class="label">Saldo em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div>
         <div class="sub">Em ${nomeMes}: <span class="ok">+${brl(entMes)}</span> · <span class="erro">−${brl(saiMes)}</span></div></div>
@@ -367,6 +370,45 @@ async function detalheItem(id) {
   }, true);
 }
 
+// ---------- AVISOS DO SITE ----------
+async function carregarAvisos() {
+  const { data, error } = await sb.from('central_avisos_site').select('*').order('pago_em');
+  if (error) throw error;
+  atualizarBadge(data.length);
+  return data;
+}
+function atualizarBadge(n) {
+  document.querySelectorAll('[data-tab=pedidos]').forEach(b => {
+    let el = b.querySelector('.badge');
+    if (!n) { el && el.remove(); return; }
+    if (!el) { el = document.createElement('span'); el.className = 'badge'; b.appendChild(el); }
+    el.textContent = n;
+  });
+}
+const blocoAvisos = (avisos) => !avisos.length ? '' : `
+  <div class="box avisos"><div class="box-head"><h2>Pedidos do site aguardando você <span class="badge">${avisos.length}</span></h2><span class="small mute">Nada foi registrado ainda. Você decide o que fazer.</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pago em</th><th>Pedido</th><th>Cliente</th><th class="hide-m">Peças</th><th class="r">Total</th><th></th></tr></thead><tbody>
+    ${avisos.map(a => `<tr style="cursor:default"><td class="num">${a.pago_em ? dataHoraBR(a.pago_em) : '—'}</td><td class="ouro num">${esc(a.site_ref || '—')}</td>
+      <td><div class="t">${esc(a.cliente_nome || '—')}</div><div class="s">${esc(a.cliente_contato || '')}</div></td>
+      <td class="hide-m s" style="max-width:320px">${esc(a.itens || '')}</td><td class="r num">${brl(a.total)}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button> <button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></td></tr>`).join('')}
+    </tbody></table></div></div>`;
+function bindAvisos(v, avisos) {
+  v.querySelectorAll('[data-aviso-ok]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const { data: pid, error } = await sb.rpc('central_aviso_para_pedido', { p_aviso: b.dataset.avisoOk });
+    if (error) { b.disabled = false; return erro(error); }
+    toast('Pedido registrado. Defina o atendimento.'); await renderView(); formPedido(pid);
+  });
+  v.querySelectorAll('[data-aviso-x]').forEach(b => b.onclick = async () => {
+    const a = avisos.find(x => x.id === b.dataset.avisoX);
+    if (!await confirmar(`Dispensar o aviso do pedido ${a.site_ref || ''} de ${a.cliente_nome || 'cliente'}? Ele some da Central (o pedido no site não muda).`)) return;
+    const { error } = await sb.from('central_avisos_site').delete().eq('id', a.id);
+    if (error) return erro(error);
+    toast('Aviso dispensado'); renderView();
+  });
+}
+
 // ---------- PEDIDOS ----------
 const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>
   <th>Nº</th><th>Cliente</th><th class="hide-m">Data</th><th class="hide-m">Canal</th><th class="hide-m">Peças</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
@@ -380,7 +422,10 @@ const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thea
   }).join('')}</tbody></table></div>`;
 
 async function viewPedidos(v) {
-  const { data, error } = await sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false });
+  const [{ data, error }, avisos] = await Promise.all([
+    sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
+    carregarAvisos(),
+  ]);
   if (error) throw error;
   const filtros = ['Ativos', 'Todos', ...STATUS];
   const f = state.filtros.pedidos, q = state.busca.toLowerCase();
@@ -388,13 +433,14 @@ async function viewPedidos(v) {
     (!q || [p.numero, p.cliente_nome, p.cliente_contato, p.canal, ...(p.central_pedido_itens || []).map(x => x.descricao)].join(' ').toLowerCase().includes(q)));
   v.innerHTML = `
     ${pageHead('Site, Instagram, WhatsApp e feiras', 'Pedidos', `<button class="btn primary" id="novo">+ Novo pedido</button>`)}
+    ${blocoAvisos(avisos)}
     <div class="toolbar">
       <input class="search" id="busca" placeholder="Buscar nº, cliente, peça…" value="${esc(state.busca)}">
       <div class="chips">${filtros.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <span class="count">${lista.length} pedidos · ${brl(lista.filter(p => p.status !== 'Cancelado').reduce((s, p) => s + totalPedido(p), 0))}</span>
     </div>
     <div class="box">${lista.length ? tabelaPedidos(lista) : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
-  bindHead(v); bindBusca(v, () => viewPedidos(v));
+  bindHead(v); bindBusca(v, () => viewPedidos(v)); bindAvisos(v, avisos);
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
   $('#novo').onclick = () => formPedido();

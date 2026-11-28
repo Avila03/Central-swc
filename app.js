@@ -22,14 +22,15 @@ function toast(msg, ms = 2400) {
 }
 function erro(e) { console.error(e); toast('Erro: ' + (e?.message || e), 4000); }
 
-const SEAL = `<svg class="seal" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#B09732" stroke-width="1.4"/><circle cx="50" cy="50" r="41" fill="none" stroke="#B09732" stroke-width=".6"/><text x="50" y="59" text-anchor="middle" font-family="Bodoni Moda,Georgia,serif" font-size="27" font-weight="600" fill="#B09732" letter-spacing="1">SWC</text></svg>`;
-
 const ICON = {
   inicio: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   pedidos: '<svg viewBox="0 0 24 24"><path d="M6 3h12l1 18H5z"/><path d="M9 7a3 3 0 0 0 6 0"/></svg>',
   estoque: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
   caixa: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="14.5" r="1.4"/></svg>',
   mais: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  equipe: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/></svg>',
+  log: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg>',
+  conta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
 };
 
 const CATEGORIAS_ITEM = ['Peça pronta', 'Peça lisa', 'Transfer DTF', 'Embalagem', 'Tag / etiqueta', 'Brinde', 'Material', 'Outro'];
@@ -41,17 +42,25 @@ const FORMAS = ['Pix', 'Cartão', 'Dinheiro', 'Mercado Pago', 'Transferência', 
 
 const state = { user: null, membro: null, tab: 'inicio', filtros: { estoque: 'Todos', pedidos: 'Ativos', caixa: mesAtual() }, busca: '' };
 
-// ---------- sheet ----------
-function openSheet(html, onMount) {
-  $('#sheet-card').innerHTML = html;
+const EMB = (cls = 'emb') => `<img class="${cls}" src="/assets/swc-emblema-160.webp" alt="SWC">`;
+const LET = (cls = 'let') => `<img class="${cls}" src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill">`;
+
+// ---------- sheet / drawer ----------
+function openSheet(html, onMount, wide = false) {
+  const card = $('#sheet-card');
+  card.className = 'sheet-card' + (wide ? ' wide' : '');
+  card.innerHTML = html;
   $('#sheet').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
-  onMount && onMount($('#sheet-card'));
+  onMount && onMount(card);
+  const first = card.querySelector('input:not([disabled]):not([type=date]),select,textarea');
+  if (first && window.matchMedia('(min-width:900px)').matches) setTimeout(() => first.focus(), 60);
 }
 function closeSheet() { $('#sheet').classList.add('hidden'); document.body.style.overflow = ''; }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').classList.contains('hidden')) closeSheet(); });
+function sheetHead(title, sub = '') { return `<div class="sheet-head"><div>${sub ? `<div class="eyebrow">${esc(sub)}</div>` : ''}<h2>${esc(title)}</h2></div><button class="close" data-close aria-label="Fechar (Esc)">×</button></div>`; }
 
-function sheetHead(title) { return `<div class="sheet-head"><h2>${esc(title)}</h2><button class="close" data-close aria-label="Fechar">×</button></div>`; }
 const opts = (arr, sel) => arr.map(o => `<option ${o === sel ? 'selected' : ''}>${esc(o)}</option>`).join('');
 const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
@@ -77,26 +86,31 @@ async function carregarMembro() {
   } catch (e) { erro(e); renderSemAcesso(); }
 }
 
+function loginArte() {
+  return `<div class="arte">${EMB()}${LET()}<div class="frase">Qualidade raiz. Exclusividade real.</div><img class="raiz" src="/assets/swc-raiz.png" alt=""></div>`;
+}
+
 function renderLogin(modo = 'entrar') {
   $('#app').innerHTML = `
-  <div class="login">
-    ${SEAL}
-    <h1>SWC Central</h1>
-    <div class="tag">Swamp Chill · EST 2026</div>
-    <form id="f-login">
-      <div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email" required></div>
-      <div class="field"><label>Senha</label><input name="senha" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
-      <button class="btn block" type="submit">${modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
-    </form>
-    <p class="mute small" style="text-align:center;margin-top:18px">
-      ${modo === 'entrar'
-        ? 'Primeiro acesso? <a href="#" id="trocar" class="ouro">Criar conta com o e-mail convidado</a>'
-        : 'Já tem conta? <a href="#" id="trocar" class="ouro">Entrar</a>'}
-    </p>
-    <p class="small" style="text-align:center"><a href="#" id="esqueci" class="mute">Esqueci a senha</a></p>
+  <div class="login">${loginArte()}
+    <div class="form">
+      <div class="eyebrow">Swamp Chill · EST 2026</div>
+      <h1>${modo === 'entrar' ? 'SWC Central' : 'Criar conta'}</h1>
+      <div class="sub">${modo === 'entrar' ? 'Pedidos, estoque e caixa da marca.' : 'Use o e-mail que recebeu o convite.'}</div>
+      <form id="f-login">
+        <div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label>Senha</label><input name="senha" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
+        <button class="btn block" type="submit" style="padding:12px">${modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
+      </form>
+      <p class="mute small" style="margin-top:20px">
+        ${modo === 'entrar' ? 'Primeiro acesso? <a href="#" id="trocar" class="ouro">Criar conta com o e-mail convidado</a>' : 'Já tem conta? <a href="#" id="trocar" class="ouro">Entrar</a>'}
+        ${modo === 'entrar' ? '<br><a href="#" id="esqueci" class="mute">Esqueci a senha</a>' : ''}
+      </p>
+    </div>
   </div>`;
   $('#trocar').onclick = (e) => { e.preventDefault(); renderLogin(modo === 'entrar' ? 'criar' : 'entrar'); };
-  $('#esqueci').onclick = async (e) => {
+  const esq = $('#esqueci');
+  if (esq) esq.onclick = async (e) => {
     e.preventDefault();
     const email = $('#f-login').email.value.trim();
     if (!email) return toast('Digite seu e-mail primeiro');
@@ -127,49 +141,71 @@ function renderLogin(modo = 'entrar') {
 
 function renderSemAcesso() {
   $('#app').innerHTML = `
-  <div class="login">${SEAL}<h1>Sem acesso</h1>
-    <p class="mute" style="text-align:center">A conta <b>${esc(state.user?.email)}</b> ainda não tem convite pro SWC Central. Peça pro Bruno te adicionar em Mais → Equipe e entre de novo.</p>
-    <button class="btn ghost block" id="sair" style="margin-top:20px">Sair</button></div>`;
+  <div class="login">${loginArte()}
+    <div class="form"><div class="eyebrow">Acesso</div><h1>Sem convite</h1>
+      <p class="mute">A conta <b>${esc(state.user?.email)}</b> ainda não tem convite pro SWC Central. Peça pro Bruno te adicionar em Equipe e entre de novo.</p>
+      <button class="btn ghost" id="sair" style="margin-top:14px">Sair</button></div></div>`;
   $('#sair').onclick = () => sb.auth.signOut();
 }
 
 // ---------- shell ----------
+const TABS = () => [
+  ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'],
+  ['sep'], ['equipe', 'Equipe'], ...(state.membro.papel === 'dono' ? [['log', 'Log de atividades']] : []), ['conta', 'Minha conta'],
+];
+const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['mais', 'Mais']];
+
 function render() {
-  const tabs = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['mais', 'Mais']];
+  const tab = state.tab;
+  const ativoMobile = ['equipe', 'log', 'conta', 'mais'].includes(tab) ? 'mais' : tab;
   $('#app').innerHTML = `
-    <header class="top">
-      <div class="brand">${SEAL}<div><h3>SWC Central</h3><small>${esc(state.membro.nome)}</small></div></div>
-      <button class="iconbtn" id="recarregar" aria-label="Atualizar">↻</button>
-    </header>
-    <main id="view"><div class="empty">Carregando…</div></main>
-    <nav class="nav">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${state.tab === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
+  <div class="shell">
+    <aside class="side">
+      <div class="marca">${EMB()}${LET()}<div class="eyebrow">Central · EST 2026</div></div>
+      <nav class="menu">${TABS().map(([k, l]) => k === 'sep' ? '<div class="sep"></div>' :
+        `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
+      <div class="quem"><div class="n">${esc(state.membro.nome)} <span class="pill ${state.membro.papel === 'dono' ? 'ouro' : ''}" style="margin-left:4px">${state.membro.papel === 'dono' ? 'Dono' : 'Sócio'}</span></div>
+        <div class="e">${esc(state.user.email)}</div></div>
+    </aside>
+    <div>
+      <header class="mtop"><div class="b">${EMB()}${LET()}</div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
+      <main class="main"><div class="wrap" id="view"><div class="empty">Carregando…</div></div></main>
+    </div>
+  </div>
+  <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativoMobile === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.busca = ''; render(); window.scrollTo(0, 0); });
-  $('#recarregar').onclick = () => renderView();
+  $('#recarregar-m').onclick = () => renderView();
   renderView();
 }
 
 async function renderView() {
   const v = $('#view');
-  try {
-    if (state.tab === 'inicio') await viewInicio(v);
-    if (state.tab === 'pedidos') await viewPedidos(v);
-    if (state.tab === 'estoque') await viewEstoque(v);
-    if (state.tab === 'caixa') await viewCaixa(v);
-    if (state.tab === 'mais') await viewMais(v);
-  } catch (e) { erro(e); v.innerHTML = `<div class="empty">Não deu pra carregar. Toque em ↻.</div>`; }
+  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, conta: viewConta, mais: viewMais };
+  try { await (views[state.tab] || viewInicio)(v); }
+  catch (e) { erro(e); v.innerHTML = `<div class="empty">Não deu pra carregar. <button class="btn ghost sm" onclick="location.reload()">Tentar de novo</button></div>`; }
 }
+
+function pageHead(eyebrow, title, actions = '') {
+  return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
+}
+function bindHead(v) { v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView()); }
 
 function fab(onClick) {
   const b = document.createElement('button'); b.className = 'fab'; b.textContent = '+'; b.setAttribute('aria-label', 'Adicionar');
   b.onclick = onClick; $('#view').appendChild(b);
 }
 
+function bindBusca(v, rerender) {
+  const busca = $('#busca', v); if (!busca) return;
+  busca.oninput = () => { state.busca = busca.value; const pos = busca.selectionStart; rerender().then(() => { const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }); };
+}
+
 // ---------- INÍCIO ----------
 async function viewInicio(v) {
   const [cx, peds, itens] = await Promise.all([
-    sb.from('central_caixa').select('tipo,valor,data,categoria'),
-    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,central_pedido_itens(quantidade,preco_unit)').order('numero', { ascending: false }),
-    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,estoque_minimo,unidade,custo_unitario'),
+    sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }),
+    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false }),
+    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,estoque_minimo,unidade,custo_unitario,categoria'),
   ]);
   if (cx.error) throw cx.error; if (peds.error) throw peds.error; if (itens.error) throw itens.error;
 
@@ -179,72 +215,327 @@ async function viewInicio(v) {
   const entMes = doMes.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
   const saiMes = doMes.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
   const abertos = peds.data.filter(p => !['Entregue', 'Cancelado'].includes(p.status));
-  const baixo = itens.data.filter(i => Number(i.estoque_minimo) > 0 && Number(i.quantidade) <= Number(i.estoque_minimo));
+  const baixo = itens.data.filter(ehBaixo);
   const valorEstoque = itens.data.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
-  const vendasMes = peds.data.filter(p => p.status !== 'Cancelado' && p.data.startsWith(mes)).reduce((s, p) => s + totalPedido(p), 0);
+  const pecasProntas = itens.data.filter(i => i.categoria === 'Peça pronta').reduce((s, i) => s + Math.max(0, Number(i.quantidade)), 0);
+  const vendasMesPeds = peds.data.filter(p => p.status !== 'Cancelado' && p.data.startsWith(mes));
+  const vendasMes = vendasMesPeds.reduce((s, p) => s + totalPedido(p), 0);
   const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long', timeZone: 'America/Sao_Paulo' });
+  const h = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' });
+  const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 
   v.innerHTML = `
-    <div class="card gold kpi"><div class="label">Saldo em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div>
-      <div class="small mute" style="margin-top:6px">Em ${nomeMes}: <span class="ok">+${brl(entMes)}</span> · <span class="erro">−${brl(saiMes)}</span></div></div>
-    <div class="grid2">
-      <div class="card kpi"><div class="label">Pedidos em aberto</div><div class="val">${abertos.length}</div></div>
-      <div class="card kpi"><div class="label">Vendas no mês</div><div class="val sm">${brl(vendasMes)}</div></div>
-      <div class="card kpi"><div class="label">Estoque baixo</div><div class="val ${baixo.length ? 'erro' : ''}">${baixo.length}</div></div>
-      <div class="card kpi"><div class="label">Estoque a custo</div><div class="val sm">${brl(valorEstoque)}</div></div>
+    ${pageHead(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), `${saud}, ${state.membro.nome}`,
+      `<button class="btn ghost" id="a-cx">+ Lançamento</button><button class="btn primary" id="a-ped">+ Pedido</button>`)}
+    <div class="kpis">
+      <div class="card gold kpi"><div class="label">Saldo em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div>
+        <div class="sub">Em ${nomeMes}: <span class="ok">+${brl(entMes)}</span> · <span class="erro">−${brl(saiMes)}</span></div></div>
+      <div class="card kpi"><div class="label">Vendas no mês</div><div class="val">${brl(vendasMes)}</div><div class="sub">${vendasMesPeds.length} pedido(s)</div></div>
+      <div class="card kpi"><div class="label">Pedidos em aberto</div><div class="val">${abertos.length}</div><div class="sub">${brl(abertos.reduce((s, p) => s + totalPedido(p), 0))} a concluir</div></div>
+      <div class="card kpi"><div class="label">Peças prontas</div><div class="val">${num(pecasProntas)}</div><div class="sub">${brl(valorEstoque)} em estoque a custo</div></div>
+      <div class="card kpi"><div class="label">Estoque baixo</div><div class="val ${baixo.length ? 'erro' : ''}">${baixo.length}</div><div class="sub">${baixo.length ? 'itens pra repor' : 'tudo em dia'}</div></div>
     </div>
-    <div class="sec"><h2>Pedidos em andamento</h2><button class="btn ghost sm" data-go="pedidos">Ver todos</button></div>
-    <div class="list">${abertos.slice(0, 6).map(rowPedido).join('') || '<div class="empty">Nenhum pedido em aberto.</div>'}</div>
-    ${baixo.length ? `<div class="sec"><h2>Repor estoque</h2><button class="btn ghost sm" data-go="estoque">Estoque</button></div>
-    <div class="list">${baixo.slice(0, 8).map(i => `<div class="row" data-item="${i.id}"><div class="grow"><div class="t">${esc(nomeItem(i))}</div><div class="s">Mínimo ${num(i.estoque_minimo)} ${esc(i.unidade)}</div></div><div class="r erro">${num(i.quantidade)}</div></div>`).join('')}</div>` : ''}
-    <div class="sec"><h2>Atalhos</h2></div>
-    <div class="grid2">
-      <button class="btn ghost" id="a-ped">+ Pedido</button>
-      <button class="btn ghost" id="a-cx">+ Lançamento</button>
-      <button class="btn ghost" id="a-ent">+ Entrada de estoque</button>
-      <button class="btn ghost" id="a-item">+ Item</button>
+    <div class="cols">
+      <div>
+        <div class="box">
+          <div class="box-head"><h2>Pedidos em andamento</h2><button class="btn ghost sm" data-go="pedidos">Ver todos</button></div>
+          ${abertos.length ? tabelaPedidos(abertos.slice(0, 8)) : '<div class="empty">Nenhum pedido em aberto.</div>'}
+        </div>
+        <div class="box">
+          <div class="box-head"><h2>Últimos lançamentos</h2><button class="btn ghost sm" data-go="caixa">Caixa</button></div>
+          ${cx.data.length ? `<div class="list-mini">${cx.data.slice(0, 6).map(l => `<div class="lm" data-cx="${l.id}"><div><div>${esc(l.descricao || l.categoria)}</div><div class="small mute">${dataBR(l.data)} · ${esc(l.categoria)}</div></div><div class="num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Nenhum lançamento ainda.</div>'}
+        </div>
+      </div>
+      <div>
+        <div class="box">
+          <div class="box-head"><h2>Atalhos</h2></div>
+          <div class="atalhos">
+            <button class="btn ghost" id="a-ent">+ Entrada de estoque</button>
+            <button class="btn ghost" id="a-item">+ Novo item</button>
+            <button class="btn ghost" id="a-ped2">+ Pedido</button>
+            <button class="btn ghost" id="a-cx2">+ Lançamento</button>
+          </div>
+        </div>
+        <div class="box">
+          <div class="box-head"><h2>Repor estoque</h2><button class="btn ghost sm" data-go="estoque">Estoque</button></div>
+          ${baixo.length ? `<div class="list-mini">${baixo.slice(0, 10).map(i => `<div class="lm" data-item="${i.id}"><div><div>${esc(nomeItem(i))}</div><div class="small mute">Mínimo ${num(i.estoque_minimo)} ${esc(i.unidade)}</div></div><div class="num erro serif" style="font-size:18px">${num(i.quantidade)}</div></div>`).join('')}</div>` : '<div class="empty">Nada abaixo do mínimo.</div>'}
+        </div>
+      </div>
     </div>`;
+  bindHead(v);
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { state.tab = b.dataset.go; render(); });
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
   v.querySelectorAll('[data-item]').forEach(r => r.onclick = () => detalheItem(r.dataset.item));
-  $('#a-ped').onclick = () => formPedido();
-  $('#a-cx').onclick = () => formCaixa();
+  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(cx.data.find(l => l.id === r.dataset.cx)));
+  $('#a-ped').onclick = $('#a-ped2').onclick = () => formPedido();
+  $('#a-cx').onclick = $('#a-cx2').onclick = () => formCaixa();
   $('#a-ent').onclick = () => formMovimento(null, 'entrada');
   $('#a-item').onclick = () => formItem();
+  fab(() => formPedido());
 }
 
 // ---------- ESTOQUE ----------
 const nomeItem = (i) => [i.nome, i.cor, i.tamanho].filter(Boolean).join(' · ');
+const ehBaixo = (i) => Number(i.estoque_minimo) > 0 && Number(i.quantidade) <= Number(i.estoque_minimo);
 
 async function viewEstoque(v) {
   const { data, error } = await sb.from('central_itens').select('*').order('categoria').order('nome').order('cor').order('tamanho');
   if (error) throw error;
-  const cats = ['Todos', ...CATEGORIAS_ITEM.filter(c => data.some(i => i.categoria === c)), ...(data.some(i => Number(i.estoque_minimo) > 0 && Number(i.quantidade) <= Number(i.estoque_minimo)) ? ['Baixo'] : [])];
+  const cats = ['Todos', ...CATEGORIAS_ITEM.filter(c => data.some(i => i.categoria === c)), ...(data.some(ehBaixo) ? ['Baixo'] : [])];
   if (!cats.includes(state.filtros.estoque)) state.filtros.estoque = 'Todos';
   const f = state.filtros.estoque, q = state.busca.toLowerCase();
-  const lista = data.filter(i =>
-    (f === 'Todos' || (f === 'Baixo' ? (Number(i.estoque_minimo) > 0 && Number(i.quantidade) <= Number(i.estoque_minimo)) : i.categoria === f)) &&
-    (!q || [i.nome, i.cor, i.tamanho, i.sku, i.colecao].join(' ').toLowerCase().includes(q)));
+  const lista = data.filter(i => (f === 'Todos' || (f === 'Baixo' ? ehBaixo(i) : i.categoria === f)) &&
+    (!q || [i.nome, i.cor, i.tamanho, i.sku, i.colecao, i.categoria].join(' ').toLowerCase().includes(q)));
   const totalUn = lista.reduce((s, i) => s + Number(i.quantidade), 0);
+  const totalCusto = lista.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
 
   v.innerHTML = `
-    <div class="sec" style="margin-top:6px"><h1>Estoque</h1><button class="btn ghost sm" id="mov">± Movimentar</button></div>
-    <input class="search" id="busca" placeholder="Buscar item, cor, tamanho, SKU…" value="${esc(state.busca)}">
-    <div class="chips">${cats.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <div class="small mute" style="margin:0 2px 8px">${lista.length} itens · ${num(totalUn)} unidades</div>
-    <div class="list">${lista.map(i => {
-      const baixo = Number(i.estoque_minimo) > 0 && Number(i.quantidade) <= Number(i.estoque_minimo);
-      return `<div class="row" data-item="${i.id}"><div class="grow"><div class="t">${esc(nomeItem(i))}</div>
-        <div class="s">${esc(i.categoria)}${i.colecao ? ' · ' + esc(i.colecao) : ''}${i.preco_venda ? ' · ' + brl(i.preco_venda) : ''}</div></div>
-        <div class="r"><div class="serif ${baixo ? 'erro' : ''}" style="font-size:20px">${num(i.quantidade)}</div><div class="s">${esc(i.unidade)}</div></div></div>`;
-    }).join('') || '<div class="empty">Nenhum item ainda. Toque em + pra cadastrar.</div>'}</div>`;
-  const busca = $('#busca'); busca.oninput = () => { state.busca = busca.value; const pos = busca.selectionStart; viewEstoque(v).then(() => { const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }); };
+    ${pageHead('Peças, materiais e insumos', 'Estoque', `<button class="btn ghost" id="mov">± Movimentar</button><button class="btn primary" id="novo">+ Novo item</button>`)}
+    <div class="toolbar">
+      <input class="search" id="busca" placeholder="Buscar item, cor, tamanho, SKU, coleção…" value="${esc(state.busca)}">
+      <div class="chips">${cats.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <span class="count">${lista.length} itens · ${num(totalUn)} un. · ${brl(totalCusto)} a custo</span>
+    </div>
+    <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+        <th>Item</th><th class="hide-m">Categoria</th><th class="hide-m">Coleção</th><th class="hide-m">SKU</th>
+        <th class="r hide-m">Custo</th><th class="r hide-m">Venda</th><th class="r">Qtd.</th></tr></thead><tbody>
+      ${lista.map(i => `<tr data-item="${i.id}">
+        <td><div class="t">${esc(nomeItem(i))}</div><div class="s hide-d">${esc(i.categoria)}</div></td>
+        <td class="hide-m"><span class="pill">${esc(i.categoria)}</span></td>
+        <td class="hide-m mute">${esc(i.colecao || '—')}</td>
+        <td class="hide-m mute">${esc(i.sku || '—')}</td>
+        <td class="r num hide-m">${i.custo_unitario != null ? brl(i.custo_unitario) : '—'}</td>
+        <td class="r num hide-m">${i.preco_venda != null ? brl(i.preco_venda) : '—'}</td>
+        <td class="r"><span class="serif num ${ehBaixo(i) ? 'erro' : ''}" style="font-size:18px">${num(i.quantidade)}</span> <span class="s">${esc(i.unidade)}</span></td>
+      </tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nenhum item aqui. Cadastre o primeiro em <b>+ Novo item</b>.</div>'}</div>`;
+  bindHead(v); bindBusca(v, () => viewEstoque(v));
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.estoque = b.dataset.f; viewEstoque(v); });
   v.querySelectorAll('[data-item]').forEach(r => r.onclick = () => detalheItem(r.dataset.item));
   $('#mov').onclick = () => formMovimento(null, 'entrada');
+  $('#novo').onclick = () => formItem();
   fab(() => formItem());
 }
 
+async function detalheItem(id) {
+  const [{ data: i, error }, { data: movs, error: e2 }] = await Promise.all([
+    sb.from('central_itens').select('*').eq('id', id).single(),
+    sb.from('central_mov_estoque').select('*').eq('item_id', id).order('data', { ascending: false }).order('criado_em', { ascending: false }).limit(100),
+  ]);
+  if (error || e2) return erro(error || e2);
+  openSheet(`${sheetHead(nomeItem(i), i.categoria + (i.colecao ? ' · ' + i.colecao : ''))}
+    <div class="cols3" style="margin-bottom:14px">
+      <div class="card kpi"><div class="label">Em estoque</div><div class="val ${ehBaixo(i) ? 'erro' : ''}">${num(i.quantidade)} <span class="small mute">${esc(i.unidade)}</span></div>${Number(i.estoque_minimo) ? `<div class="sub">mínimo ${num(i.estoque_minimo)}</div>` : ''}</div>
+      <div class="card kpi"><div class="label">Custo / venda</div><div class="val" style="font-size:19px">${i.custo_unitario != null ? brl(i.custo_unitario) : '—'} <span class="mute">/</span> ${i.preco_venda != null ? brl(i.preco_venda) : '—'}</div></div>
+      <div class="card kpi"><div class="label">Valor a custo</div><div class="val" style="font-size:22px">${brl(Math.max(0, i.quantidade) * (i.custo_unitario || 0))}</div></div>
+    </div>
+    ${i.sku || i.obs ? `<p class="small mute">${i.sku ? 'SKU ' + esc(i.sku) : ''}${i.sku && i.obs ? ' · ' : ''}${esc(i.obs || '')}</p>` : ''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+      <button class="btn" id="ent">+ Entrada</button><button class="btn ghost" id="sai">− Saída</button>
+      <button class="btn ghost" id="edit">Editar</button><button class="btn ghost" id="dup">Duplicar (outro tamanho/cor)</button>
+    </div>
+    <div class="box"><div class="box-head"><h2>Movimentações</h2><span class="small mute">clique numa linha manual pra excluir</span></div>
+    ${movs.length ? `<table class="tbl"><thead><tr><th>Data</th><th>Motivo</th><th class="r">Qtd.</th></tr></thead><tbody>
+      ${movs.map(m => `<tr data-mov="${m.id}"><td class="num">${dataBR(m.data)}</td><td>${esc(m.motivo || (m.tipo === 'entrada' ? 'Entrada' : 'Saída'))}${m.pedido_id ? ' <span class="pill">automático</span>' : ''}</td>
+        <td class="r num ${m.tipo === 'entrada' ? 'ok' : 'erro'}">${m.tipo === 'entrada' ? '+' : '−'}${num(m.quantidade)}</td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">Sem movimentações.</div>'}</div>`, (el) => {
+    $('#ent', el).onclick = () => formMovimento(i, 'entrada');
+    $('#sai', el).onclick = () => formMovimento(i, 'saida');
+    $('#edit', el).onclick = () => formItem(i);
+    $('#dup', el).onclick = () => formItem(i, true);
+    el.querySelectorAll('[data-mov]').forEach(r => r.onclick = async () => {
+      const m = movs.find(x => x.id === r.dataset.mov);
+      if (m.pedido_id) return toast('Essa saída é de um pedido. Edite ou cancele o pedido.');
+      if (!await confirmar(`Excluir esta movimentação (${m.tipo === 'entrada' ? '+' : '−'}${num(m.quantidade)})? O saldo do item será corrigido.`)) return;
+      const { error } = await sb.from('central_mov_estoque').delete().eq('id', m.id);
+      if (error) return erro(error);
+      toast('Movimentação excluída'); detalheItem(id); renderView();
+    });
+  }, true);
+}
+
+// ---------- PEDIDOS ----------
+const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+  <th>Nº</th><th>Cliente</th><th class="hide-m">Data</th><th class="hide-m">Canal</th><th class="hide-m">Peças</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
+  ${lista.map(p => {
+    const pecas = (p.central_pedido_itens || []).map(x => `${num(x.quantidade)}× ${x.descricao}`).join(', ');
+    return `<tr data-pedido="${p.id}"><td class="num ouro">#${p.numero}</td>
+      <td><div class="t">${esc(p.cliente_nome || 'Sem nome')}</div><div class="s hide-d">${dataBR(p.data)} · ${esc(p.canal)}</div></td>
+      <td class="hide-m num">${dataBR(p.data)}</td><td class="hide-m">${esc(p.canal)}</td>
+      <td class="hide-m s" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(pecas)}">${esc(pecas)}</td>
+      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+
+async function viewPedidos(v) {
+  const { data, error } = await sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false });
+  if (error) throw error;
+  const filtros = ['Ativos', 'Todos', ...STATUS];
+  const f = state.filtros.pedidos, q = state.busca.toLowerCase();
+  const lista = data.filter(p => (f === 'Todos' || (f === 'Ativos' ? !['Entregue', 'Cancelado'].includes(p.status) : p.status === f)) &&
+    (!q || [p.numero, p.cliente_nome, p.cliente_contato, p.canal, ...(p.central_pedido_itens || []).map(x => x.descricao)].join(' ').toLowerCase().includes(q)));
+  v.innerHTML = `
+    ${pageHead('Site, Instagram, WhatsApp e feiras', 'Pedidos', `<button class="btn primary" id="novo">+ Novo pedido</button>`)}
+    <div class="toolbar">
+      <input class="search" id="busca" placeholder="Buscar nº, cliente, peça…" value="${esc(state.busca)}">
+      <div class="chips">${filtros.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <span class="count">${lista.length} pedidos · ${brl(lista.filter(p => p.status !== 'Cancelado').reduce((s, p) => s + totalPedido(p), 0))}</span>
+    </div>
+    <div class="box">${lista.length ? tabelaPedidos(lista) : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
+  bindHead(v); bindBusca(v, () => viewPedidos(v));
+  v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
+  v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
+  $('#novo').onclick = () => formPedido();
+  fab(() => formPedido());
+}
+
+// ---------- CAIXA ----------
+async function viewCaixa(v) {
+  const { data, error } = await sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false });
+  if (error) throw error;
+  const meses = [...new Set([mesAtual(), ...data.map(l => l.data.slice(0, 7))])].sort().reverse();
+  const f = state.filtros.caixa;
+  const lista = f === 'Tudo' ? data : data.filter(l => l.data.startsWith(f));
+  const ent = lista.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
+  const sai = lista.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
+  const saldo = data.reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
+  const porCat = {}; lista.filter(l => l.tipo === 'saida').forEach(l => porCat[l.categoria] = (porCat[l.categoria] || 0) + Number(l.valor));
+  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
+  const nomeMes = (m) => m === 'Tudo' ? 'Tudo' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
+
+  v.innerHTML = `
+    ${pageHead('Entradas, saídas e aportes', 'Caixa', `<button class="btn ghost" id="col">Resultado por coleção</button><button class="btn primary" id="novo">+ Lançamento</button>`)}
+    <div class="kpis" style="grid-template-columns:1.4fr 1fr 1fr 1fr">
+      <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div><div class="sub">todos os lançamentos</div></div>
+      <div class="card kpi"><div class="label">Entradas · ${nomeMes(f)}</div><div class="val ok">${brl(ent)}</div></div>
+      <div class="card kpi"><div class="label">Saídas · ${nomeMes(f)}</div><div class="val erro">${brl(sai)}</div></div>
+      <div class="card kpi"><div class="label">Resultado · ${nomeMes(f)}</div><div class="val ${ent - sai < 0 ? 'erro' : ''}">${brl(ent - sai)}</div></div>
+    </div>
+    <div class="toolbar"><div class="chips">${[...meses, 'Tudo'].map(m => `<button class="chip ${m === f ? 'on' : ''}" data-m="${m}">${nomeMes(m)}</button>`).join('')}</div>
+      <span class="count">${lista.length} lançamentos</span></div>
+    <div class="cols">
+      <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+          <th>Data</th><th>Descrição</th><th class="hide-m">Categoria</th><th class="hide-m">Coleção</th><th class="hide-m">Pessoa</th><th class="hide-m">Forma</th><th class="r">Valor</th></tr></thead><tbody>
+        ${lista.map(l => `<tr data-cx="${l.id}"><td class="num">${dataBR(l.data)}</td>
+          <td><div class="t">${esc(l.descricao || l.categoria)}</div><div class="s hide-d">${esc(l.categoria)}</div></td>
+          <td class="hide-m"><span class="pill">${esc(l.categoria)}</span></td><td class="hide-m mute">${esc(l.colecao || '—')}</td>
+          <td class="hide-m mute">${esc(l.pessoa || '—')}</td><td class="hide-m mute">${esc(l.forma_pagamento || '—')}</td>
+          <td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>
+      <div class="box"><div class="box-head"><h2>Para onde foi</h2></div>
+        ${cats.length ? `<div style="padding:16px 18px">${cats.map(([c, val]) => `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between" class="small"><span>${esc(c)}</span><span class="num">${brl(val)}</span></div><div class="bar"><i style="width:${(val / cats[0][1] * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>` : '<div class="empty">Sem saídas nesse período.</div>'}
+      </div>
+    </div>`;
+  bindHead(v);
+  v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { state.filtros.caixa = b.dataset.m; viewCaixa(v); });
+  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(data.find(l => l.id === r.dataset.cx)));
+  $('#col').onclick = () => resumoColecoes(data);
+  $('#novo').onclick = () => formCaixa();
+  fab(() => formCaixa());
+}
+
+// ---------- MAIS (mobile) / EQUIPE / LOG / CONTA ----------
+async function viewMais(v) {
+  const dono = state.membro.papel === 'dono';
+  v.innerHTML = `${pageHead('Swamp Chill', 'Mais')}
+    <div class="box list-mini">
+      <div class="lm" data-go="equipe"><div>Equipe<div class="small mute">${dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso'}</div></div><span class="ouro">›</span></div>
+      ${dono ? '<div class="lm" data-go="log"><div>Log de atividades<div class="small mute">Tudo que foi criado, editado ou excluído</div></div><span class="ouro">›</span></div>' : ''}
+      <div class="lm" data-go="conta"><div>Minha conta<div class="small mute">Senha e sair</div></div><span class="ouro">›</span></div>
+    </div>`;
+  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { state.tab = b.dataset.go; render(); });
+}
+
+async function viewConta(v) {
+  v.innerHTML = `${pageHead('Acesso', 'Minha conta')}
+    <div class="cols"><div class="box"><div class="box-head"><h2>Trocar senha</h2></div><div style="padding:18px">
+      <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="6" required autocomplete="new-password"></div><button class="btn">Salvar nova senha</button></form></div></div>
+      <div class="box"><div class="box-head"><h2>Sessão</h2></div><div style="padding:18px"><p class="mute" style="margin-top:0">${esc(state.user.email)}</p><button class="btn danger" id="sair">Sair</button></div></div></div>`;
+  bindHead(v);
+  $('#f').onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.s.value }); if (error) return erro(error); e.target.reset(); toast('Senha alterada'); };
+  $('#sair').onclick = () => sb.auth.signOut();
+}
+
+async function viewEquipe(v) {
+  const dono = state.membro.papel === 'dono';
+  const [m, c] = await Promise.all([
+    sb.from('central_membros').select('*').order('criado_em'),
+    dono ? sb.from('central_convites').select('*').order('criado_em') : Promise.resolve({ data: [] }),
+  ]);
+  if (m.error) throw m.error;
+  v.innerHTML = `${pageHead('Acessos ao painel', 'Equipe')}
+    <div class="cols">
+      <div>
+        <div class="box"><div class="box-head"><h2>Membros</h2></div>
+          <table class="tbl"><thead><tr><th>Nome</th><th class="hide-m">E-mail</th><th>Papel</th>${dono ? '<th></th>' : ''}</tr></thead><tbody>
+          ${m.data.map(x => `<tr style="cursor:default"><td class="t">${esc(x.nome)}<div class="s hide-d">${esc(x.email)}</div></td><td class="hide-m mute">${esc(x.email)}</td>
+            <td><span class="pill ${x.papel === 'dono' ? 'ouro' : ''}">${x.papel === 'dono' ? 'Dono' : 'Sócio'}</span></td>
+            ${dono ? `<td class="r">${x.user_id !== state.user.id ? `<button class="btn danger sm" data-rm="${x.user_id}">Remover acesso</button>` : ''}</td>` : ''}</tr>`).join('')}
+          </tbody></table></div>
+        ${dono && c.data.length ? `<div class="box"><div class="box-head"><h2>Convites pendentes</h2></div>
+          <table class="tbl"><tbody>${c.data.map(x => `<tr style="cursor:default"><td class="t">${esc(x.nome)}</td><td class="mute">${esc(x.email)}</td><td class="r"><button class="btn ghost sm" data-cc="${esc(x.email)}">Cancelar</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      </div>
+      ${dono ? `<div class="box"><div class="box-head"><h2>Convidar sócio</h2></div><div style="padding:18px">
+        <form id="f"><div class="field"><label>Nome</label><input name="nome" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div>
+        <button class="btn block">Adicionar convite</button></form>
+        <p class="small mute">Depois do convite, a pessoa abre o SWC Central e toca em "Criar conta" com esse e-mail. Sócios podem criar, editar e excluir tudo, mas não veem o log.</p></div></div>` : ''}
+    </div>`;
+  bindHead(v);
+  if (!dono) return;
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault(); const d = formData(e.target);
+    const { error } = await sb.from('central_convites').insert({ nome: d.nome.trim(), email: d.email.trim().toLowerCase(), papel: 'socio' });
+    if (error) return erro(error);
+    toast('Convite criado'); viewEquipe(v);
+  };
+  v.querySelectorAll('[data-cc]').forEach(b => b.onclick = async () => {
+    if (!await confirmar(`Cancelar o convite de ${b.dataset.cc}?`)) return;
+    const { error } = await sb.from('central_convites').delete().eq('email', b.dataset.cc); if (error) return erro(error); viewEquipe(v);
+  });
+  v.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    const x = m.data.find(y => y.user_id === b.dataset.rm);
+    if (!await confirmar(`Remover o acesso de ${x.nome}? A conta continua existindo, mas não entra mais no painel.`)) return;
+    const { error } = await sb.from('central_membros').delete().eq('user_id', x.user_id); if (error) return erro(error); viewEquipe(v);
+  });
+}
+
+const logState = { pagina: 0, user: '', tabela: '' };
+async function viewLog(v) {
+  if (state.membro.papel !== 'dono') { state.tab = 'inicio'; return render(); }
+  const { pagina, user, tabela } = logState;
+  let q = sb.from('central_log').select('*').order('em', { ascending: false }).range(pagina * 50, pagina * 50 + 49);
+  if (user) q = q.eq('usuario_nome', user);
+  if (tabela) q = q.eq('tabela', tabela);
+  const [{ data, error }, mem] = await Promise.all([q, sb.from('central_membros').select('nome')]);
+  if (error) throw error;
+  v.innerHTML = `${pageHead('Visível só pra você', 'Log de atividades')}
+    <div class="toolbar">
+      <div class="chips"><button class="chip ${!user ? 'on' : ''}" data-u="">Todos</button>${(mem.data || []).map(x => `<button class="chip ${user === x.nome ? 'on' : ''}" data-u="${esc(x.nome)}">${esc(x.nome)}</button>`).join('')}</div>
+      <div class="chips"><button class="chip ${!tabela ? 'on' : ''}" data-tb="">Tudo</button>${['pedidos', 'itens', 'mov_estoque', 'caixa', 'membros', 'convites'].map(t => `<button class="chip ${tabela === t ? 'on' : ''}" data-tb="${t}">${NOMES_TABELA[t]}</button>`).join('')}</div>
+    </div>
+    <div class="box">${data.length ? `<table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>O quê</th></tr></thead><tbody>
+      ${data.map(l => `<tr data-l="${l.id}"><td class="num mute">${dataHoraBR(l.em)}</td><td class="t">${esc(l.usuario_nome)}</td>
+        <td><span class="pill ${l.acao === 'excluiu' ? 'erro' : l.acao === 'criou' ? 'ok' : 'ouro'}">${l.acao}</span> <span class="s">${esc(NOMES_TABELA[l.tabela] || l.tabela)}</span></td>
+        <td>${esc(resumoReg(l.tabela, l.depois || l.antes))}<div class="diff hidden" id="d${l.id}" style="margin-top:6px"></div></td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">Nada registrado com esse filtro.</div>'}</div>
+    <div style="display:flex;justify-content:space-between">${pagina > 0 ? '<button class="btn ghost sm" id="prev">‹ Mais recentes</button>' : '<span></span>'}${data.length === 50 ? '<button class="btn ghost sm" id="next">Mais antigos ›</button>' : ''}</div>`;
+  bindHead(v);
+  v.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { logState.user = b.dataset.u; logState.pagina = 0; viewLog(v); });
+  v.querySelectorAll('[data-tb]').forEach(b => b.onclick = () => { logState.tabela = b.dataset.tb; logState.pagina = 0; viewLog(v); });
+  const p = $('#prev'); if (p) p.onclick = () => { logState.pagina--; viewLog(v); };
+  const n = $('#next'); if (n) n.onclick = () => { logState.pagina++; viewLog(v); };
+  v.querySelectorAll('[data-l]').forEach(r => r.onclick = () => {
+    const l = data.find(x => String(x.id) === r.dataset.l), box = $('#d' + l.id);
+    if (!box.classList.contains('hidden')) return box.classList.add('hidden');
+    const a = l.antes || {}, d = l.depois || {};
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(d)])].filter(k => !IGNORAR.includes(k));
+    const fmt = (x) => x == null || x === '' ? '—' : esc(x);
+    let html = '';
+    if (l.acao === 'editou') html = keys.filter(k => JSON.stringify(a[k]) !== JSON.stringify(d[k])).map(k => `<div><span class="mute">${esc(k)}:</span> ${fmt(a[k])} → <b>${fmt(d[k])}</b></div>`).join('');
+    else html = keys.map(k => `<div><span class="mute">${esc(k)}:</span> ${fmt((l.acao === 'excluiu' ? a : d)[k])}</div>`).join('');
+    box.innerHTML = html || '<div class="mute">Sem mudança visível.</div>'; box.classList.remove('hidden');
+  });
+}
+
+// ---------- formulários ----------
 function formItem(item = null, copiar = false) {
   const i = item || {};
   const editando = item && !copiar;
@@ -300,43 +591,6 @@ function formItem(item = null, copiar = false) {
   });
 }
 
-async function detalheItem(id) {
-  const [{ data: i, error }, { data: movs, error: e2 }] = await Promise.all([
-    sb.from('central_itens').select('*').eq('id', id).single(),
-    sb.from('central_mov_estoque').select('*, central_pedidos(numero)').eq('item_id', id).order('data', { ascending: false }).order('criado_em', { ascending: false }).limit(50),
-  ]);
-  if (error || e2) return erro(error || e2);
-  openSheet(`${sheetHead(nomeItem(i))}
-    <div class="grid2">
-      <div class="card kpi"><div class="label">Em estoque</div><div class="val">${num(i.quantidade)} <span class="small mute">${esc(i.unidade)}</span></div></div>
-      <div class="card kpi"><div class="label">Valor a custo</div><div class="val sm">${brl(Math.max(0, i.quantidade) * (i.custo_unitario || 0))}</div></div>
-    </div>
-    <div class="small mute" style="margin-bottom:12px">${esc(i.categoria)}${i.colecao ? ' · ' + esc(i.colecao) : ''}${i.sku ? ' · SKU ' + esc(i.sku) : ''}
-      ${i.custo_unitario != null ? '<br>Custo ' + brl(i.custo_unitario) : ''}${i.preco_venda != null ? ' · Venda ' + brl(i.preco_venda) : ''}${i.estoque_minimo ? ' · Mínimo ' + num(i.estoque_minimo) : ''}
-      ${i.obs ? '<br>' + esc(i.obs) : ''}</div>
-    <div class="grid2" style="margin-bottom:8px">
-      <button class="btn" id="ent">+ Entrada</button><button class="btn ghost" id="sai">− Saída</button>
-    </div>
-    <div class="grid2"><button class="btn ghost sm" id="edit">Editar</button><button class="btn ghost sm" id="dup">Duplicar (outro tamanho/cor)</button></div>
-    <div class="sec"><h3>Movimentações</h3></div>
-    <div class="list">${movs.map(m => `<div class="row" data-mov="${m.id}"><div class="grow"><div class="t">${esc(m.motivo || (m.tipo === 'entrada' ? 'Entrada' : 'Saída'))}</div>
-      <div class="s">${dataBR(m.data)}${m.central_pedidos ? ' · automático' : ''}</div></div>
-      <div class="r ${m.tipo === 'entrada' ? 'ok' : 'erro'}">${m.tipo === 'entrada' ? '+' : '−'}${num(m.quantidade)}</div></div>`).join('') || '<div class="empty">Sem movimentações.</div>'}</div>`, (el) => {
-    $('#ent', el).onclick = () => formMovimento(i, 'entrada');
-    $('#sai', el).onclick = () => formMovimento(i, 'saida');
-    $('#edit', el).onclick = () => formItem(i);
-    $('#dup', el).onclick = () => formItem(i, true);
-    el.querySelectorAll('[data-mov]').forEach(r => r.onclick = async () => {
-      const m = movs.find(x => x.id === r.dataset.mov);
-      if (m.pedido_id) return toast('Essa saída é do pedido. Edite ou cancele o pedido.');
-      if (!await confirmar(`Excluir esta movimentação (${m.tipo === 'entrada' ? '+' : '−'}${num(m.quantidade)})? O saldo do item será corrigido.`)) return;
-      const { error } = await sb.from('central_mov_estoque').delete().eq('id', m.id);
-      if (error) return erro(error);
-      toast('Movimentação excluída'); detalheItem(id); renderView();
-    });
-  });
-}
-
 async function formMovimento(item, tipo) {
   let itens = [];
   if (!item) { const r = await sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,unidade').order('nome'); if (r.error) return erro(r.error); itens = r.data; if (!itens.length) return toast('Cadastre um item primeiro'); }
@@ -366,30 +620,8 @@ async function formMovimento(item, tipo) {
   });
 }
 
-// ---------- PEDIDOS ----------
 const totalPedido = (p) => (p.central_pedido_itens || []).reduce((s, x) => s + Number(x.quantidade) * Number(x.preco_unit), 0) + Number(p.frete || 0) - Number(p.desconto || 0);
 const pillStatus = (s) => `<span class="pill ${s === 'Entregue' ? 'ok' : s === 'Cancelado' ? 'erro' : s === 'Aberto' ? '' : 'ouro'}">${esc(s)}</span>`;
-const rowPedido = (p) => `<div class="row" data-pedido="${p.id}"><div class="grow"><div class="t">#${p.numero} · ${esc(p.cliente_nome || 'Sem nome')}</div>
-  <div class="s">${dataBR(p.data)} · ${esc(p.canal)}</div></div><div class="r"><div>${brl(totalPedido(p))}</div>${pillStatus(p.status)}</div></div>`;
-
-async function viewPedidos(v) {
-  const { data, error } = await sb.from('central_pedidos').select('*, central_pedido_itens(quantidade,preco_unit,descricao)').order('numero', { ascending: false });
-  if (error) throw error;
-  const filtros = ['Ativos', 'Todos', ...STATUS];
-  const f = state.filtros.pedidos, q = state.busca.toLowerCase();
-  const lista = data.filter(p => (f === 'Todos' || (f === 'Ativos' ? !['Entregue', 'Cancelado'].includes(p.status) : p.status === f)) &&
-    (!q || [p.numero, p.cliente_nome, p.cliente_contato, p.canal, ...(p.central_pedido_itens || []).map(x => x.descricao)].join(' ').toLowerCase().includes(q)));
-  v.innerHTML = `
-    <div class="sec" style="margin-top:6px"><h1>Pedidos</h1></div>
-    <input class="search" id="busca" placeholder="Buscar nº, cliente, peça…" value="${esc(state.busca)}">
-    <div class="chips">${filtros.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    <div class="small mute" style="margin:0 2px 8px">${lista.length} pedidos · ${brl(lista.filter(p => p.status !== 'Cancelado').reduce((s, p) => s + totalPedido(p), 0))}</div>
-    <div class="list">${lista.map(rowPedido).join('') || '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
-  const busca = $('#busca'); busca.oninput = () => { state.busca = busca.value; const pos = busca.selectionStart; viewPedidos(v).then(() => { const b = $('#busca'); b.focus(); b.setSelectionRange(pos, pos); }); };
-  v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
-  v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
-  fab(() => formPedido());
-}
 
 async function formPedido(id = null) {
   const [ri, rp] = await Promise.all([
@@ -504,39 +736,6 @@ async function lancarRecebimento(pid) {
   formCaixa({ tipo: 'entrada', valor: totalPedido(p), categoria: 'Venda', descricao: `Pedido #${p.numero}${p.cliente_nome ? ' · ' + p.cliente_nome : ''}`, pedido_id: p.id, data: hoje() });
 }
 
-// ---------- CAIXA ----------
-async function viewCaixa(v) {
-  const { data, error } = await sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false });
-  if (error) throw error;
-  const meses = [...new Set([mesAtual(), ...data.map(l => l.data.slice(0, 7))])].sort().reverse();
-  const f = state.filtros.caixa;
-  const lista = f === 'Tudo' ? data : data.filter(l => l.data.startsWith(f));
-  const ent = lista.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
-  const sai = lista.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
-  const saldo = data.reduce((s, l) => s + (l.tipo === 'entrada' ? 1 : -1) * Number(l.valor), 0);
-  const porCat = {}; lista.filter(l => l.tipo === 'saida').forEach(l => porCat[l.categoria] = (porCat[l.categoria] || 0) + Number(l.valor));
-  const cats = Object.entries(porCat).sort((a, b) => b[1] - a[1]);
-  const nomeMes = (m) => m === 'Tudo' ? 'Tudo' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
-
-  v.innerHTML = `
-    <div class="sec" style="margin-top:6px"><h1>Caixa</h1><button class="btn ghost sm" id="col">Por coleção</button></div>
-    <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:32px">${brl(saldo)}</div></div>
-    <div class="chips">${[...meses, 'Tudo'].map(m => `<button class="chip ${m === f ? 'on' : ''}" data-m="${m}">${nomeMes(m)}</button>`).join('')}</div>
-    <div class="grid2">
-      <div class="card kpi"><div class="label">Entradas</div><div class="val sm ok">${brl(ent)}</div></div>
-      <div class="card kpi"><div class="label">Saídas</div><div class="val sm erro">${brl(sai)}</div></div>
-    </div>
-    ${cats.length ? `<div class="card"><h3 style="margin-bottom:8px">Para onde foi</h3>${cats.map(([c, val]) => `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between" class="small"><span>${esc(c)}</span><span>${brl(val)}</span></div><div class="bar"><i style="width:${(val / cats[0][1] * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>` : ''}
-    <div class="sec"><h2>Lançamentos</h2></div>
-    <div class="list">${lista.map(l => `<div class="row" data-cx="${l.id}"><div class="grow"><div class="t">${esc(l.descricao || l.categoria)}</div>
-      <div class="s">${dataBR(l.data)} · ${esc(l.categoria)}${l.colecao ? ' · ' + esc(l.colecao) : ''}${l.pessoa ? ' · ' + esc(l.pessoa) : ''}</div></div>
-      <div class="r ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</div></div>`).join('') || '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>`;
-  v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { state.filtros.caixa = b.dataset.m; viewCaixa(v); });
-  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(data.find(l => l.id === r.dataset.cx)));
-  $('#col').onclick = () => resumoColecoes(data);
-  fab(() => formCaixa());
-}
-
 function resumoColecoes(data) {
   const grupos = {};
   data.forEach(l => { const k = l.colecao || 'Sem coleção'; grupos[k] ??= { ent: 0, sai: 0, aportes: 0 };
@@ -597,63 +796,6 @@ function formCaixa(l = null) {
   });
 }
 
-// ---------- MAIS ----------
-async function viewMais(v) {
-  const dono = state.membro.papel === 'dono';
-  v.innerHTML = `
-    <div class="sec" style="margin-top:6px"><h1>Mais</h1></div>
-    <div class="list">
-      ${dono ? '<div class="row" id="m-log"><div class="grow"><div class="t">Log de atividades</div><div class="s">Tudo que foi criado, editado ou excluído</div></div><div class="r ouro">›</div></div>' : ''}
-      <div class="row" id="m-eq"><div class="grow"><div class="t">Equipe</div><div class="s">${dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso'}</div></div><div class="r ouro">›</div></div>
-      <div class="row" id="m-senha"><div class="grow"><div class="t">Trocar senha</div></div><div class="r ouro">›</div></div>
-      <div class="row" id="m-sair"><div class="grow"><div class="t erro">Sair</div><div class="s">${esc(state.user.email)}</div></div></div>
-    </div>
-    <p class="small mute" style="text-align:center;margin-top:24px">Swamp Chill · Qualidade raiz. Exclusividade real.</p>`;
-  if (dono) $('#m-log').onclick = () => viewLog();
-  $('#m-eq').onclick = () => viewEquipe();
-  $('#m-sair').onclick = () => sb.auth.signOut();
-  $('#m-senha').onclick = () => openSheet(`${sheetHead('Trocar senha')}<form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="6" required autocomplete="new-password"></div><div class="actions"><button class="btn">Salvar</button></div></form>`, (el) => {
-    $('#f', el).onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.s.value }); if (error) return erro(error); closeSheet(); toast('Senha alterada'); };
-  });
-}
-
-async function viewEquipe() {
-  const dono = state.membro.papel === 'dono';
-  const [m, c] = await Promise.all([
-    sb.from('central_membros').select('*').order('criado_em'),
-    dono ? sb.from('central_convites').select('*').order('criado_em') : Promise.resolve({ data: [] }),
-  ]);
-  if (m.error) return erro(m.error);
-  openSheet(`${sheetHead('Equipe')}
-    <div class="list">${m.data.map(x => `<div class="row" data-m="${x.user_id}"><div class="grow"><div class="t">${esc(x.nome)}</div><div class="s">${esc(x.email)}</div></div><span class="pill ${x.papel === 'dono' ? 'ouro' : ''}">${x.papel === 'dono' ? 'Dono' : 'Sócio'}</span></div>`).join('')}</div>
-    ${dono ? `
-      ${c.data.length ? `<div class="sec"><h3>Convites pendentes</h3></div><div class="list">${c.data.map(x => `<div class="row" data-c="${esc(x.email)}"><div class="grow"><div class="t">${esc(x.nome)}</div><div class="s">${esc(x.email)}</div></div><span class="pill">Pendente</span></div>`).join('')}</div>` : ''}
-      <div class="sec"><h3>Convidar</h3></div>
-      <form id="f">
-        <div class="grid2"><div class="field"><label>Nome</label><input name="nome" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div></div>
-        <button class="btn block">Adicionar convite</button>
-      </form>
-      <p class="small mute">Depois de convidar, a pessoa abre o SWC Central e toca em "Criar conta" com esse e-mail.</p>` : ''}`, (el) => {
-    if (!dono) return;
-    $('#f', el).onsubmit = async (e) => {
-      e.preventDefault(); const d = formData(e.target);
-      const { error } = await sb.from('central_convites').insert({ nome: d.nome.trim(), email: d.email.trim().toLowerCase(), papel: 'socio' });
-      if (error) return erro(error);
-      toast('Convite criado'); viewEquipe();
-    };
-    el.querySelectorAll('[data-c]').forEach(r => r.onclick = async () => {
-      if (!await confirmar(`Cancelar o convite de ${r.dataset.c}?`)) return;
-      const { error } = await sb.from('central_convites').delete().eq('email', r.dataset.c); if (error) return erro(error); viewEquipe();
-    });
-    el.querySelectorAll('[data-m]').forEach(r => r.onclick = async () => {
-      const x = m.data.find(y => y.user_id === r.dataset.m);
-      if (x.user_id === state.user.id) return;
-      if (!await confirmar(`Remover o acesso de ${x.nome}? A conta continua existindo, mas não entra mais no painel.`)) return;
-      const { error } = await sb.from('central_membros').delete().eq('user_id', x.user_id); if (error) return erro(error); viewEquipe();
-    });
-  });
-}
-
 const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite' };
 const IGNORAR = ['id', 'criado_em', 'atualizado_em', 'item_id', 'pedido_id', 'mov_id', 'user_id'];
 function resumoReg(tabela, r) {
@@ -664,35 +806,6 @@ function resumoReg(tabela, r) {
   if (tabela === 'pedido_itens') return `${num(r.quantidade)}× ${r.descricao}`;
   if (tabela === 'caixa') return `${r.tipo === 'entrada' ? '+' : '−'}${brl(r.valor)} · ${r.descricao || r.categoria}`;
   return r.nome || r.email || '';
-}
-
-async function viewLog(pagina = 0, filtroUser = '') {
-  let q = sb.from('central_log').select('*').order('em', { ascending: false }).range(pagina * 50, pagina * 50 + 49);
-  if (filtroUser) q = q.eq('usuario_nome', filtroUser);
-  const [{ data, error }, mem] = await Promise.all([q, sb.from('central_membros').select('nome')]);
-  if (error) return erro(error);
-  openSheet(`${sheetHead('Log de atividades')}
-    <div class="chips"><button class="chip ${!filtroUser ? 'on' : ''}" data-u="">Todos</button>${(mem.data || []).map(x => `<button class="chip ${filtroUser === x.nome ? 'on' : ''}" data-u="${esc(x.nome)}">${esc(x.nome)}</button>`).join('')}</div>
-    <div class="list log">${data.map(l => `<div class="row" data-l="${l.id}" style="display:block">
-      <div style="display:flex;justify-content:space-between;gap:8px"><span class="t">${esc(l.usuario_nome)} <span class="${l.acao === 'excluiu' ? 'erro' : l.acao === 'criou' ? 'ok' : 'ouro'}">${l.acao}</span> ${esc(NOMES_TABELA[l.tabela] || l.tabela)}</span><span class="s">${dataHoraBR(l.em)}</span></div>
-      <div class="s">${esc(resumoReg(l.tabela, l.depois || l.antes))}</div>
-      <div class="diff hidden" id="d${l.id}"></div></div>`).join('') || '<div class="empty">Nada registrado ainda.</div>'}</div>
-    <div class="grid2">${pagina > 0 ? '<button class="btn ghost sm" id="prev">‹ Mais recentes</button>' : '<span></span>'}${data.length === 50 ? '<button class="btn ghost sm" id="next">Mais antigos ›</button>' : ''}</div>`, (el) => {
-    el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => viewLog(0, b.dataset.u));
-    const p = $('#prev', el); if (p) p.onclick = () => viewLog(pagina - 1, filtroUser);
-    const n = $('#next', el); if (n) n.onclick = () => viewLog(pagina + 1, filtroUser);
-    el.querySelectorAll('[data-l]').forEach(r => r.onclick = () => {
-      const l = data.find(x => String(x.id) === r.dataset.l), box = $('#d' + l.id, el);
-      if (!box.classList.contains('hidden')) return box.classList.add('hidden');
-      const a = l.antes || {}, d = l.depois || {};
-      const keys = [...new Set([...Object.keys(a), ...Object.keys(d)])].filter(k => !IGNORAR.includes(k));
-      const fmt = (v) => v == null || v === '' ? '—' : esc(v);
-      let html = '';
-      if (l.acao === 'editou') html = keys.filter(k => JSON.stringify(a[k]) !== JSON.stringify(d[k])).map(k => `<div><span class="mute">${esc(k)}:</span> ${fmt(a[k])} → <b>${fmt(d[k])}</b></div>`).join('');
-      else html = keys.map(k => `<div><span class="mute">${esc(k)}:</span> ${fmt((l.acao === 'excluiu' ? a : d)[k])}</div>`).join('');
-      box.innerHTML = html || '<div class="mute">Sem mudança visível.</div>'; box.classList.remove('hidden');
-    });
-  });
 }
 
 // ---------- start ----------

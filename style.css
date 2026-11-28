@@ -300,3 +300,10 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
 .gin{width:64px;text-align:center;background:var(--deep);border:1px solid var(--linha-2);border-radius:8px;padding:7px 6px;outline:none;font-size:15px}
 .gin:focus{border-color:var(--ouro)}
 .box.tbl-wrap{margin-bottom:14px}
+
+/* ===== ao vivo ===== */
+.aovivo{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-top:4px}
+.aovivo i{width:7px;height:7px;border-radius:50%;background:#d9a64a}
+.aovivo[data-st=ok] i{background:var(--ok);box-shadow:0 0 0 0 rgba(159,196,126,.6);animation:pulso 2s infinite}
+.aovivo[data-st=off] i{background:var(--erro)}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(159,196,126,.55)}70%{box-shadow:0 0 0 6px rgba(159,196,126,0)}100%{box-shadow:0 0 0 0 rgba(159,196,126,0)}}

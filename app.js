@@ -75,7 +75,7 @@ async function confirmar(msg) { return window.confirm(msg); }
 // ---------- auth ----------
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
-  sb.auth.onAuthStateChange((_e, s) => { if (!s) { state.user = null; state.membro = null; renderLogin(); } });
+  sb.auth.onAuthStateChange((_e, s) => { if (!s) { pararTempoReal(); state.user = null; state.membro = null; renderLogin(); } });
   if (!session) return renderLogin();
   state.user = session.user;
   await carregarMembro();
@@ -154,6 +154,39 @@ function renderSemAcesso() {
   $('#sair').onclick = () => sb.auth.signOut();
 }
 
+// ---------- tempo real ----------
+const TABELAS_AO_VIVO = ['central_itens', 'central_mov_estoque', 'central_pedidos', 'central_pedido_itens', 'central_caixa', 'central_contas',
+  'central_avisos_site', 'central_orcamentos', 'central_metas', 'central_membros', 'central_convites', 'central_log'];
+const aoVivo = { canal: null, timer: null, pendente: false, status: 'conectando' };
+function iniciarTempoReal() {
+  if (aoVivo.canal) return;
+  let ch = sb.channel('swc-central');
+  TABELAS_AO_VIVO.forEach(t => { ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => mudouNoBanco(p)); });
+  aoVivo.canal = ch.subscribe((st) => { aoVivo.status = st === 'SUBSCRIBED' ? 'ok' : st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED' ? 'off' : 'conectando'; pintarStatus(); });
+}
+function pararTempoReal() { if (aoVivo.canal) { sb.removeChannel(aoVivo.canal); aoVivo.canal = null; } }
+function pintarStatus() {
+  document.querySelectorAll('.aovivo').forEach(el => { el.dataset.st = aoVivo.status; el.title = aoVivo.status === 'ok' ? 'Atualizando em tempo real' : aoVivo.status === 'off' ? 'Sem conexão ao vivo. Reconectando…' : 'Conectando…'; el.querySelector('span').textContent = aoVivo.status === 'ok' ? 'ao vivo' : aoVivo.status === 'off' ? 'offline' : 'conectando'; });
+}
+function mudouNoBanco(p) {
+  if (p.table === 'central_membros' && (p.old?.user_id === state.user?.id) && p.eventType === 'DELETE') { toast('Seu acesso foi removido.', 5000); return setTimeout(() => sb.auth.signOut(), 1500); }
+  clearTimeout(aoVivo.timer);
+  aoVivo.timer = setTimeout(atualizarAoVivo, 450);
+}
+function atualizarAoVivo() {
+  if (!state.membro) return;
+  const ativo = document.activeElement;
+  // não atrapalha quem está digitando na busca/formulário da página: atualiza quando sair do campo
+  if (ativo && $('#view')?.contains(ativo) && /INPUT|TEXTAREA|SELECT/.test(ativo.tagName)) {
+    if (!aoVivo.pendente) { aoVivo.pendente = true; ativo.addEventListener('blur', () => { aoVivo.pendente = false; atualizarAoVivo(); }, { once: true }); }
+    return;
+  }
+  const y = window.scrollY;
+  renderView().then(() => window.scrollTo(0, y));
+  if (!['inicio', 'pedidos'].includes(state.tab)) carregarAvisos().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.membro) { if (!aoVivo.canal) iniciarTempoReal(); atualizarAoVivo(); } });
+
 // ---------- shell ----------
 const TABS = () => [
   ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['contas', 'Contas'],
@@ -168,7 +201,7 @@ function render() {
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="side">
-      <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div></div>
+      <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div></div>
       <nav class="menu">${TABS().map(([k, l]) => k === 'sep' ? '<div class="sep"></div>' :
         `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
       <div class="quem"><div class="n">${esc(state.membro.nome)} <span class="pill ${state.membro.papel === 'dono' ? 'ouro' : ''}" style="margin-left:4px">${state.membro.papel === 'dono' ? 'Dono' : 'Sócio'}</span></div>
@@ -182,6 +215,7 @@ function render() {
   <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativoMobile === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.busca = ''; render(); window.scrollTo(0, 0); });
   $('#recarregar-m').onclick = () => renderView();
+  iniciarTempoReal(); pintarStatus();
   renderView();
   if (!['inicio', 'pedidos'].includes(tab)) carregarAvisos().catch(() => {});
 }
@@ -1495,6 +1529,22 @@ function resumoReg(tabela, r) {
   if (tabela === 'caixa') return `${r.tipo === 'entrada' ? '+' : '−'}${brl(r.valor)} · ${r.descricao || r.categoria}`;
   return r.nome || r.email || '';
 }
+
+// ---------- nova versão do painel ----------
+const VERSAO = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) || [])[1];
+async function checarVersao() {
+  try {
+    const html = await (await fetch('/index.html', { cache: 'no-store' })).text();
+    const nova = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+    if (!nova || !VERSAO || nova === VERSAO) return;
+    const ocupado = !$('#sheet').classList.contains('hidden') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+    if (!ocupado) return location.reload();
+    toast('Nova versão do painel disponível. Ela entra quando você fechar o que está editando.', 5000);
+    setTimeout(checarVersao, 60000);
+  } catch {}
+}
+setInterval(checarVersao, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checarVersao(); });
 
 // ---------- start ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

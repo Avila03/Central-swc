@@ -26,7 +26,7 @@ h1{font-size:30px;line-height:1.15} h2{font-size:20px} h3{font-size:16.5px}
   background:url(/assets/swc-raiz.png) center bottom/contain no-repeat;opacity:.22;pointer-events:none}
 .side .marca{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0 22px;border-bottom:1px solid var(--linha);margin-bottom:16px}
 .side .marca img.emb{width:74px;height:74px}
-.side .marca img.let{width:150px;height:auto;margin-top:-2px}
+.side .marca img.let{width:170px;height:auto}
 .side .marca .eyebrow{font-size:9.5px}
 .menu{display:flex;flex-direction:column;gap:3px}
 .menu button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:none;color:var(--mute);
@@ -55,7 +55,7 @@ h1{font-size:30px;line-height:1.15} h2{font-size:20px} h3{font-size:16.5px}
     padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;background:linear-gradient(var(--deep) 70%,transparent)}
   .mtop .b{display:flex;align-items:center;gap:10px}
   .mtop img.emb{width:36px;height:36px}
-  .mtop img.let{height:30px;width:auto}
+  .mtop img.let{height:38px;width:auto}
   .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;justify-content:space-around;
     padding:8px 6px calc(env(safe-area-inset-bottom) + 8px);background:rgba(7,26,15,.95);backdrop-filter:blur(12px);border-top:1px solid var(--linha)}
   .mnav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mute);padding:4px 8px;min-width:56px}
@@ -167,7 +167,7 @@ h1{font-size:30px;line-height:1.15} h2{font-size:20px} h3{font-size:16.5px}
 .login{min-height:100dvh;display:grid;grid-template-columns:1.1fr 1fr}
 .login .arte{position:relative;background:radial-gradient(120% 90% at 30% 20%,#1a4a2e 0%,var(--base) 45%,var(--deep) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden;border-right:1px solid var(--linha)}
 .login .arte img.emb{width:min(260px,40%);height:auto}
-.login .arte img.let{width:min(300px,46%);height:auto}
+.login .arte img.let{width:min(380px,58%);height:auto}
 .login .arte .raiz{position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);width:340px;opacity:.25}
 .login .arte .frase{font-family:var(--serif);font-style:italic;font-size:19px;color:var(--ivory);opacity:.9;margin-top:6px}
 .login .form{display:flex;flex-direction:column;justify-content:center;padding:40px clamp(28px,6vw,90px);max-width:520px;width:100%;margin:0 auto}
@@ -176,7 +176,7 @@ h1{font-size:30px;line-height:1.15} h2{font-size:20px} h3{font-size:16.5px}
 @media (max-width:899px){
   .login{grid-template-columns:1fr}
   .login .arte{padding:50px 20px 30px;border-right:0;border-bottom:1px solid var(--linha);gap:12px}
-  .login .arte img.emb{width:110px} .login .arte img.let{width:170px} .login .arte .frase{font-size:15px} .login .arte .raiz{width:200px}
+  .login .arte img.let{width:220px} .login .arte .frase{font-size:15px} .login .arte .raiz{width:200px}
   .login .form{padding:28px 22px 40px}
 }
 

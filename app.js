@@ -87,7 +87,7 @@ async function carregarMembro() {
 }
 
 function loginArte() {
-  return `<div class="arte">${EMB()}${LET()}<div class="frase">Qualidade raiz. Exclusividade real.</div><img class="raiz" src="/assets/swc-raiz.png" alt=""></div>`;
+  return `<div class="arte">${LET()}<div class="frase">Qualidade raiz. Exclusividade real.</div><img class="raiz" src="/assets/swc-raiz.png" alt=""></div>`;
 }
 
 function renderLogin(modo = 'entrar') {
@@ -161,14 +161,14 @@ function render() {
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="side">
-      <div class="marca">${EMB()}${LET()}<div class="eyebrow">Central · EST 2026</div></div>
+      <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div></div>
       <nav class="menu">${TABS().map(([k, l]) => k === 'sep' ? '<div class="sep"></div>' :
         `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
       <div class="quem"><div class="n">${esc(state.membro.nome)} <span class="pill ${state.membro.papel === 'dono' ? 'ouro' : ''}" style="margin-left:4px">${state.membro.papel === 'dono' ? 'Dono' : 'Sócio'}</span></div>
         <div class="e">${esc(state.user.email)}</div></div>
     </aside>
     <div>
-      <header class="mtop"><div class="b">${EMB()}${LET()}</div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
+      <header class="mtop"><div class="b">${LET()}</div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
       <main class="main"><div class="wrap" id="view"><div class="empty">Carregando…</div></div></main>
     </div>
   </div>

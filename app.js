@@ -741,7 +741,7 @@ async function viewRelatorios(v) {
   for (const r of [cxAll, peds, itens, contas]) if (r.error) throw r.error;
   const meses = [...new Set([mesAtual(), ...cxAll.data.map(l => l.data.slice(0, 7)), ...peds.data.map(p => p.data.slice(0, 7))])].sort().reverse();
   const mes = relState.mes && meses.includes(relState.mes) ? relState.mes : meses[0];
-  const nomeMes = new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const nomeMes = (t => t.charAt(0).toUpperCase() + t.slice(1))(new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
   const fimMes = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).toLocaleDateString('en-CA');
   const cx = cxAll.data.filter(l => l.data.startsWith(mes));
   const ent = cx.filter(l => l.tipo === 'entrada'), sai = cx.filter(l => l.tipo === 'saida');
@@ -763,7 +763,7 @@ async function viewRelatorios(v) {
     <article class="relatorio">
       <header class="rel-head">
         <img src="/assets/swamp-chill-lettering.webp" alt="Swamp Chill" class="rel-let">
-        <div><div class="eyebrow">Fechamento mensal · SWC Central</div><h1 style="text-transform:capitalize">${nomeMes}</h1>
+        <div><div class="eyebrow">Fechamento mensal · SWC Central</div><h1>${nomeMes}</h1>
         <div class="small mute">Gerado em ${dataHoraBR(new Date())} por ${esc(state.membro.nome)}</div></div>
       </header>
       <section class="kpis" style="grid-template-columns:repeat(4,1fr)">

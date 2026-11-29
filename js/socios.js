@@ -43,9 +43,9 @@ export async function viewSocios(v) {
   const somaPart = socios.reduce((a, s) => a + Number(s.participacao), 0);
 
   v.innerHTML = `
-    ${pageHead('Compras pagas do próprio bolso e acertos', 'Sócios', `${dono ? '<button class="btn ghost" id="cfg">Sociedade</button>' : ''}<button class="btn primary" id="novo">+ Compra do próprio bolso</button>`)}
+    ${pageHead('Quem pagou do próprio bolso e quem deve quanto', 'Entre sócios', `${dono ? '<button class="btn ghost" id="cfg">Sociedade</button>' : ''}<button class="btn primary" id="novo">+ Paguei do bolso</button>`)}
     ${Math.abs(somaPart - 100) > 0.01 ? `<p class="resumo">As participações somam ${num(somaPart)}%. Ajuste em <b>Sociedade</b> pra fechar 100%.</p>` : ''}
-    <div class="kpis" style="grid-template-columns:repeat(${Math.min(4, saldos.length)},1fr)">
+    <div class="kpis ${saldos.length === 3 ? 'k3' : saldos.length === 4 ? 'k4' : ''}">
       ${saldos.map(s => `<div class="card kpi ${eu && eu.id === s.id ? 'gold' : ''}">
         <div class="label">${esc(s.nome)} · ${num(s.participacao)}%${eu && eu.id === s.id ? ' · você' : ''}</div>
         <div class="val" style="font-size:24px">${brl(s.aporte)}</div><div class="sub">aportado (já com os acertos)</div>
@@ -55,11 +55,10 @@ export async function viewSocios(v) {
     <div class="box"><div class="box-head"><h2>Cobranças em aberto</h2><span class="small mute">${abertas.length} · ${brl(abertas.reduce((a, c) => a + Number(c.valor), 0))}</span></div>
       ${abertas.length ? tabelaCobrancas(abertas, nome, rateios, eu) : '<div class="empty">Nenhuma cobrança em aberto. Tudo acertado.</div>'}</div>
     <div class="box"><div class="box-head"><h2>Compras divididas</h2></div>
-      ${rateios.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Compra</th><th>Pagou</th><th class="hide-m">Divisão</th><th class="hide-m">Situação</th><th class="r">Total</th></tr></thead><tbody>
+      ${rateios.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Compra</th><th>Situação</th><th class="r">Total</th></tr></thead><tbody>
       ${rateios.map(r => { const cs = cobrancas.filter(c => c.rateio_id === r.id), ok = cs.filter(c => c.status === 'Confirmada').length;
-        return `<tr data-rateio="${r.id}"><td class="num">${dataBR(r.data)}</td><td><div class="t">${esc(r.descricao)}${r.comprovante_url ? ` <a href="${esc(r.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div><div class="s">${esc(r.categoria)}</div></td>
-        <td>${esc(nome[r.pago_por] || '—')}</td><td class="hide-m mute">${esc((MODOS.find(m => m[0] === r.modo) || [])[1] || r.modo)}</td>
-        <td class="hide-m">${!cs.length ? '<span class="pill">sem cobrança</span>' : ok === cs.length ? '<span class="pill ok">acertado</span>' : `<span class="pill ouro">${ok}/${cs.length} confirmados</span>`}</td>
+        return `<tr data-rateio="${r.id}"><td><div class="t">${esc(r.descricao)}${r.comprovante_url ? ` <a href="${esc(r.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div><div class="s">${dataBR(r.data)} · pagou ${esc(nome[r.pago_por] || '—')} · ${esc((MODOS.find(m => m[0] === r.modo) || [])[1] || r.modo).toLowerCase()}</div></td>
+        <td>${!cs.length ? '<span class="pill">sem cobrança</span>' : ok === cs.length ? '<span class="pill ok">acertado</span>' : `<span class="pill ouro">${ok}/${cs.length} confirmados</span>`}</td>
         <td class="r num">${brl(r.valor_total)}</td></tr>`; }).join('')}
       </tbody></table></div>` : '<div class="empty">Nenhuma compra dividida ainda. Use <b>+ Compra do próprio bolso</b> ou, no Caixa, abra uma saída e toque em <b>Dividir entre sócios</b>.</div>'}</div>
     <p class="small mute">Como funciona: a compra entra no Caixa como saída e o valor pago do bolso entra como aporte de quem pagou. Cada sócio paga a sua parte direto pra quem pagou e marca <b>Paguei</b>. Só quem recebeu pode <b>Confirmar</b>.</p>`;
@@ -73,10 +72,9 @@ export async function viewSocios(v) {
 
 function tabelaCobrancas(lista, nome, rateios, eu) {
   const rat = Object.fromEntries(rateios.map(r => [r.id, r]));
-  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quem deve</th><th>Pra quem</th><th class="hide-m">Compra</th><th>Situação</th><th class="r">Valor</th><th></th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quem paga quem</th><th>Situação</th><th class="r">Valor</th><th></th></tr></thead><tbody>
   ${lista.map(c => { const [cls, txt] = STATUS_COB[c.status]; const souCredor = eu && eu.id === c.credor;
-    return `<tr style="cursor:default"><td class="t">${esc(nome[c.devedor])}</td><td>${esc(nome[c.credor])}</td>
-      <td class="hide-m s">${esc(rat[c.rateio_id]?.descricao || '')} · ${dataBR(rat[c.rateio_id]?.data)}</td>
+    return `<tr style="cursor:default"><td><div class="t">${esc(nome[c.devedor])} → ${esc(nome[c.credor])}</div><div class="s">${esc(rat[c.rateio_id]?.descricao || '')} · ${dataBR(rat[c.rateio_id]?.data)}</div></td>
       <td><span class="pill ${cls}">${txt}</span>${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro small">comprovante ↗</a>` : ''}</td>
       <td class="r num">${brl(c.valor)}</td>
       <td class="r" style="white-space:nowrap">

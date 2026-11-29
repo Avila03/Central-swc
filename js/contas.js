@@ -19,28 +19,25 @@ export async function viewContas(v) {
   if (filtro === 'Pagas') lista = lista.filter(c => c.status === 'Pago').sort((a, b) => (b.pago_em || '').localeCompare(a.pago_em || ''));
 
   v.innerHTML = `
-    ${pageHead('Assinaturas, compras, aluguéis e recebimentos', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
-    <div class="kpis k4">
-      <div class="card kpi"><div class="label">A pagar (pendente)</div><div class="val erro">${brl(soma(pend, 'pagar'))}</div><div class="sub">${pend.filter(c => c.tipo === 'pagar').length} conta(s)</div></div>
-      <div class="card kpi"><div class="label">A receber (pendente)</div><div class="val ok">${brl(soma(pend, 'receber'))}</div><div class="sub">${pend.filter(c => c.tipo === 'receber').length} conta(s)</div></div>
-      <div class="card kpi"><div class="label">Vencem em 7 dias</div><div class="val">${semana.length}</div><div class="sub">${brl(soma(semana, 'pagar'))} a pagar</div></div>
-      <div class="card kpi"><div class="label">Vencidas</div><div class="val ${vencidas.length ? 'erro' : ''}">${vencidas.length}</div><div class="sub">${vencidas.length ? brl(soma(vencidas, 'pagar')) + ' a pagar' : 'nada atrasado'}</div></div>
+    ${pageHead('Assinaturas, boletos e valores a receber', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
+    <div class="kpis k3">
+      <div class="card kpi"><div class="label">A pagar</div><div class="val erro">${brl(soma(pend, 'pagar'))}</div><div class="sub">${pend.filter(c => c.tipo === 'pagar').length} conta(s) pendente(s)</div></div>
+      <div class="card kpi"><div class="label">A receber</div><div class="val ok">${brl(soma(pend, 'receber'))}</div><div class="sub">${pend.filter(c => c.tipo === 'receber').length} conta(s)</div></div>
+      <div class="card kpi"><div class="label">Atrasadas</div><div class="val ${vencidas.length ? 'erro' : ''}">${vencidas.length}</div><div class="sub">${vencidas.length ? brl(soma(vencidas, 'pagar')) + ' a pagar' : 'nada atrasado'}</div></div>
     </div>
     <div class="toolbar">
       <div class="chips">${['Pendentes', 'Vencidas', 'Pagas', 'Todas'].map(c => `<button class="chip ${c === filtro ? 'on' : ''}" data-f="${c}">${c}</button>`).join('')}</div>
       <div class="chips">${['Todas', 'A pagar', 'A receber'].map(c => `<button class="chip ${c === tipo ? 'on' : ''}" data-t="${c}">${c}</button>`).join('')}</div>
       <span class="count">${lista.length} conta(s)</span>
     </div>
-    <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-      <th>Vencimento</th><th>Descrição</th><th class="hide-m">Tipo</th><th class="hide-m">Repetição</th><th class="hide-m">Pessoa</th><th>Situação</th><th class="r">Valor</th><th class="hide-m"></th></tr></thead><tbody>
+    <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Vence</th><th>Conta</th><th class="r">Valor</th><th></th></tr></thead><tbody>
       ${lista.map(c => {
         const venc = c.status === 'Pendente' && c.vencimento < h;
-        return `<tr data-conta="${c.id}"><td class="num ${venc ? 'erro' : ''}">${dataBR(c.vencimento)}</td>
-          <td><div class="t">${esc(c.descricao)}${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div><div class="s">${c.tipo === 'pagar' ? 'A pagar' : 'A receber'}${c.categoria ? ' · ' + esc(c.categoria) : ''}</div></td>
-          <td class="hide-m"><span class="pill">${esc(c.natureza)}</span></td><td class="hide-m mute">${esc(c.recorrencia)}</td><td class="hide-m mute">${esc(c.pessoa || '—')}</td>
-          <td>${c.status === 'Pago' ? `<span class="pill ok">Pago ${dataBR(c.pago_em).slice(0, 5)}</span>` : venc ? '<span class="pill erro">Vencida</span>' : '<span class="pill">Pendente</span>'}</td>
+        return `<tr data-conta="${c.id}"><td class="num ${venc ? 'erro' : 'mute'}" style="width:110px">${dataBR(c.vencimento)}</td>
+          <td><div class="t">${esc(c.descricao)}${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div>
+            <div class="s">${esc(c.natureza)}${c.recorrencia !== 'Única' ? ' · ' + esc(c.recorrencia).toLowerCase() : ''}${c.status === 'Pago' ? ' · <span class="ok">pago ' + dataBR(c.pago_em).slice(0, 5) + '</span>' : venc ? ' · <span class="erro">atrasada</span>' : ''}</div></td>
           <td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td>
-          <td class="r hide-m">${c.status === 'Pendente' ? `<button class="btn sm" data-quitar="${c.id}" data-stop>${c.tipo === 'pagar' ? 'Pagar' : 'Recebi'}</button>` : ''}</td></tr>`;
+          <td class="r" style="width:1%">${c.status === 'Pendente' ? `<button class="btn sm" data-quitar="${c.id}" data-stop>${c.tipo === 'pagar' ? 'Pagar' : 'Recebi'}</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma conta aqui.</div>'}</div>
     <p class="small mute">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento.</p>`;
   bindHead(v);

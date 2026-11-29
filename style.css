@@ -354,3 +354,46 @@ kbd{font:11px var(--sans);border:1px solid var(--linha-2);border-radius:5px;padd
 .modo span{font-size:11.5px;color:var(--mute);line-height:1.35}
 .modo.on{border-color:var(--ouro);background:rgba(176,151,50,.12)}
 @media (max-width:899px){ .modos{grid-template-columns:1fr 1fr} }
+.pagehead.sub{align-items:center;margin:-4px 0 16px}
+#abas-dinheiro{margin-bottom:18px}
+@media (max-width:899px){ .pagehead.sub{flex-direction:column;align-items:stretch;gap:8px} }
+
+/* ===== Mais ===== */
+.mais-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.mais-card{display:flex;flex-direction:column;gap:6px;text-align:left;text-decoration:none;color:var(--ivory);background:var(--panel);border:1px solid var(--linha-2);border-radius:var(--r);padding:18px;cursor:pointer}
+.mais-card:hover{border-color:rgba(176,151,50,.55)}
+.mais-card svg{width:24px;height:24px;stroke:var(--ouro);fill:none;stroke-width:1.6;margin-bottom:4px}
+.mais-card b{font-family:var(--serif);font-size:17px;font-weight:600}
+.mais-card span{font-size:13px;color:var(--mute)}
+@media (max-width:899px){ .mais-grid{grid-template-columns:1fr 1fr;gap:10px} .mais-card{padding:14px} }
+
+/* ===== novo Início ===== */
+.kpis.k3{grid-template-columns:1.3fr 1fr 1fr}
+.kpi-link{text-align:left;color:inherit;font:inherit;cursor:pointer;width:100%}
+.kpi-link:hover{border-color:rgba(176,151,50,.55)}
+.kpis.k3 .val{font-size:32px}
+.precisa .box-head .badge{margin-left:10px;margin-right:auto}
+.tarefa{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--linha-2);border-left:3px solid transparent}
+.tarefa:last-child{border-bottom:0}
+.tarefa.ouro{border-left-color:var(--ouro)}
+.tarefa.erro{border-left-color:var(--erro)}
+.t-txt{flex:1;min-width:0}
+.t-tipo{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.tarefa.ouro .t-tipo{color:var(--ouro-2)} .tarefa.erro .t-tipo{color:var(--erro)}
+.t-tit{font-size:15.5px;font-weight:500;margin:2px 0}
+.tudo-certo{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px;text-align:center}
+.ok-ic{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ok);border:1px solid #4f7a3a;background:rgba(159,196,126,.08)}
+.btn.registrar{padding:11px 22px;font-size:15px}
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.reg{display:flex;flex-direction:column;gap:4px;text-align:left;padding:16px;border-radius:12px;border:1px solid var(--linha-2);background:var(--deep);color:var(--ivory);cursor:pointer}
+.reg:hover{border-color:var(--ouro);background:rgba(176,151,50,.08)}
+.reg b{font-family:var(--serif);font-size:18px;font-weight:600}
+.reg span{font-size:12.5px;color:var(--mute)}
+@media (max-width:899px){
+  .kpis.k3{grid-template-columns:1fr 1fr}
+  .kpis.k3 .card.gold{grid-column:1/-1}
+  .kpis.k3 .val{font-size:24px}
+  .tarefa{padding:12px 14px;gap:10px}
+  .reg-grid{grid-template-columns:1fr}
+  .pagehead .acts .btn.registrar{display:none}
+}

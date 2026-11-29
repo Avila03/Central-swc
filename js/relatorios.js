@@ -1,7 +1,8 @@
 import { $, brl, dataBR, dataHoraBR, erro, esc, hoje, mesAtual, num, sb, state } from './core.js';
 import { ehBaixo } from './estoque.js';
 import { mesesAte, serieMensal, svgBarras, svgLinha, svgRosca } from './graficos.js';
-import { barraMeta, blocoOrcamento, metaDoMes } from './metas.js';
+import { barraMeta, blocoOrcamento, formMetas, formOrcamentos, metaDoMes } from './metas.js';
+import { resumoColecoes } from './caixa.js';
 import { totalPedido } from './pedidos.js';
 import { bindHead, pageHead } from './ui.js';
 
@@ -52,7 +53,7 @@ export async function viewRelatorios(v) {
   const tabelaCat = (arr, cls) => arr.length ? `<table class="tbl"><tbody>${arr.map(([c, val]) => `<tr style="cursor:default"><td>${esc(c)}</td><td class="r num ${cls}">${brl(val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento.</div>';
 
   v.innerHTML = `
-    <div class="no-print">${pageHead('Fechamento do mês', 'Relatórios', `<button class="btn primary" id="pdf">Baixar PDF</button>`)}
+    <div class="no-print">${pageHead('Fechamento do mês, metas e orçamento', 'Relatórios', `<button class="btn ghost" id="r-metas">Metas</button><button class="btn ghost" id="r-orc">Orçamento</button><button class="btn ghost" id="r-col">Por coleção</button><button class="btn primary" id="pdf">Baixar PDF</button>`)}
       <div class="toolbar"><div class="chips">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-m="${m}">${new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '')}</button>`).join('')}</div>
       <span class="count">O PDF sai pela janela de impressão: escolha "Salvar como PDF".</span></div></div>
     <article class="relatorio">
@@ -98,6 +99,9 @@ export async function viewRelatorios(v) {
     </article>`;
   bindHead(v);
   v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { relState.mes = b.dataset.m; viewRelatorios(v); });
+  $('#r-metas').onclick = () => formMetas();
+  $('#r-orc').onclick = () => formOrcamentos();
+  $('#r-col').onclick = async () => { const r = await sb.from('central_caixa').select('tipo,valor,categoria,colecao'); if (r.error) return erro(r.error); resumoColecoes(r.data); };
   $('#pdf').onclick = () => {
     const t = document.title; document.title = `SWC - Fechamento ${mes}`;
     document.body.classList.add('imprimindo'); window.print();

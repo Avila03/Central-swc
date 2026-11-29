@@ -16,6 +16,7 @@ export const ICON = {
   relatorios: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>',
   notion: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 16V8l7 8V8"/></svg>',
   tarefas: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>',
+  dinheiro: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
   conta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
 };
 
@@ -71,17 +72,20 @@ export function confirmar(msg, opcoes = {}) {
 export function esqueleto(tab) {
   const ln = (w, h = 12, mb = 10) => `<div class="sk" style="width:${w};height:${h}px;margin-bottom:${mb}px"></div>`;
   const head = `<div class="pagehead"><div>${ln('140px', 10, 10)}${ln('260px', 30, 0)}</div><div class="acts">${ln('120px', 36, 0)}${ln('120px', 36, 0)}</div></div>`;
-  const kpis = (n) => `<div class="kpis ${n === 4 ? 'k4' : ''}">${Array.from({ length: n }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 26, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>`;
+  const kpis = (n) => `<div class="kpis ${n === 4 ? 'k4' : n === 3 ? 'k3' : ''}">${Array.from({ length: n }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 26, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>`;
   const tabela = (r) => `<div class="box"><div class="box-head">${ln('180px', 16, 0)}</div><div style="padding:6px 18px 12px">${Array.from({ length: r }, (_, i) => `<div style="display:flex;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha-2)">${ln('12%', 12, 0)}${ln(30 + (i * 7) % 25 + '%', 12, 0)}<div style="flex:1"></div>${ln('14%', 12, 0)}</div>`).join('')}</div></div>`;
   const cards = `<div class="modelos">${Array.from({ length: 8 }, () => `<div class="modelo" style="cursor:default">${ln('70%', 16)}${ln('35%', 28)}${ln('55%', 10, 0)}</div>`).join('')}</div>`;
   if (tab === 'estoque') return head + `<div style="display:flex;gap:10px;margin-bottom:18px">${ln('90px', 32, 0)}${ln('120px', 32, 0)}${ln('110px', 32, 0)}</div>` + cards;
-  if (tab === 'inicio') return head + kpis(5) + `<div class="cols"><div>${tabela(4)}${tabela(3)}</div><div>${tabela(3)}${tabela(2)}</div></div>`;
+  if (tab === 'inicio') return head + `<div class="kpis k3">${Array.from({ length: 3 }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 30, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>` + tabela(4);
   if (tab === 'calculadora') return head + `<div class="cols">${tabela(4)}${tabela(4)}</div>`;
-  if (['caixa', 'contas', 'relatorios'].includes(tab)) return head + kpis(4) + tabela(8);
+  if (['caixa', 'contas', 'socios'].includes(tab)) return head + kpis(3) + tabela(8);
+  if (tab === 'relatorios') return head + kpis(4) + tabela(8);
   return head + tabela(8);
 }
 
 export function pageHead(eyebrow, title, actions = '') {
+  // dentro de Dinheiro o título já está no topo: aqui só a descrição curta e os botões
+  if (['caixa', 'contas', 'socios'].includes(state.tab)) return `<div class="pagehead sub"><div class="small mute">${esc(eyebrow)}</div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
   return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
 }
 

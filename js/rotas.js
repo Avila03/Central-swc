@@ -1,17 +1,17 @@
 import { formCaixa } from './caixa.js';
 import { contasState, formConta } from './contas.js';
-import { mesAtual, sb, state } from './core.js';
+import { $, mesAtual, sb, state } from './core.js';
 import { logState } from './equipe.js';
 import { detalheItem, detalheModelo } from './estoque.js';
 import { formPedido } from './pedidos.js';
 import { relState } from './relatorios.js';
-import { render } from './shell.js';
+import { render, renderView } from './shell.js';
 import { closeSheet } from './ui.js';
 
-export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/caixa', contas: '/contas', socios: '/socios', calculadora: '/calculadora',
+export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/dinheiro', contas: '/dinheiro/contas', socios: '/dinheiro/socios', calculadora: '/calculadora',
   relatorios: '/relatorios', equipe: '/equipe', log: '/log', conta: '/conta', mais: '/mais' };
 
-export const TAB_DA_ROTA = Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k]));
+export const TAB_DA_ROTA = { ...Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k])), '/caixa': 'caixa', '/contas': 'contas', '/socios': 'socios' };
 
 export const rotaState = { abrir: null, carregando: true };
 
@@ -50,7 +50,11 @@ export function gravarRota(novaEntrada = false) {
   history[novaEntrada ? 'pushState' : 'replaceState']({}, '', u);
 }
 
-export function irPara(tab) { state.tab = tab; state.busca = ''; rotaState.abrir = null; closeSheet(true); gravarRota(true); render(); window.scrollTo(0, 0); }
+export function irPara(tab, parcial = false) {
+  state.tab = tab; state.busca = ''; rotaState.abrir = null; closeSheet(true); gravarRota(true);
+  if (parcial && $('#sub-dinheiro')) { $('#sub-dinheiro').innerHTML = '<div class="empty">Carregando…</div>'; renderView(); } else render();
+  window.scrollTo(0, 0);
+}
 
 window.addEventListener('popstate', () => { if (!state.membro) return; closeSheet(true); lerRota(); render(); });
 

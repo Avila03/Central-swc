@@ -45,16 +45,11 @@ export function bindAvisos(v, avisos) {
   });
 }
 
-export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-  <th>Nº</th><th>Cliente</th><th class="hide-m">Data</th><th class="hide-m">Canal</th><th class="hide-m">Peças</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
-  ${lista.map(p => {
-    const pecas = (p.central_pedido_itens || []).map(x => `${num(x.quantidade)}× ${x.descricao}`).join(', ');
-    return `<tr data-pedido="${p.id}"><td class="num ouro">#${p.numero}</td>
-      <td><div class="t">${esc(p.cliente_nome || 'Sem nome')}${p.origem === 'site' ? ' <span class="pill ouro">site</span>' : ''}${p.atendimento && p.atendimento !== 'A definir' ? ` <span class="pill">${esc(p.atendimento)}</span>` : p.origem === 'site' ? ' <span class="pill erro">atendimento a definir</span>' : ''}</div><div class="s hide-d">${dataBR(p.data)} · ${esc(p.canal)}</div></td>
-      <td class="hide-m num">${dataBR(p.data)}</td><td class="hide-m">${esc(p.canal)}</td>
-      <td class="hide-m s" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(pecas)}">${esc(pecas)}</td>
-      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`;
-  }).join('')}</tbody></table></div>`;
+export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pedido</th><th>Situação</th><th class="r">Total</th></tr></thead><tbody>
+  ${lista.map(p => `<tr data-pedido="${p.id}">
+      <td><div class="t"><span class="ouro num">#${p.numero}</span> · ${esc(p.cliente_nome || 'Sem nome')}</div>
+        <div class="s">${dataBR(p.data)} · ${esc(p.canal)}${p.origem === 'site' ? ' · <span class="ouro">site</span>' : ''}${p.atendimento && p.atendimento !== 'A definir' ? ' · ' + esc(p.atendimento) : p.origem === 'site' ? ' · <span class="erro">atendimento a definir</span>' : ''}</div></td>
+      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`).join('')}</tbody></table></div>`;
 
 export const pedidosPag = { limite: 100 };
 export async function viewPedidos(v) {

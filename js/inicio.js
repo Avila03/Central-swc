@@ -1,126 +1,104 @@
 import { formCaixa } from './caixa.js';
-import { formConta } from './contas.js';
-import { $, brl, dataBR, erro, esc, hoje, mesAtual, num, sb, state } from './core.js';
-import { detalheItem, ehBaixo, formItem, formMovimento, nomeItem } from './estoque.js';
-import { svgBarras, svgLinha } from './graficos.js';
-import { barraMeta, blocoOrcamento, formMetas, formOrcamentos, metaDoMes } from './metas.js';
-import { carregarAvisos, formPedido, tabelaPedidos, totalPedido } from './pedidos.js';
+import { formConta, quitarConta } from './contas.js';
+import { $, brl, dataBR, esc, hoje, mesAtual, num, sb, state } from './core.js';
+import { ehBaixo, formMovimento } from './estoque.js';
+import { carregarAvisos, formPedido, totalPedido } from './pedidos.js';
 import { irPara } from './rotas.js';
-import { bindHead, fab, pageHead } from './ui.js';
+import { formRateio } from './socios.js';
+import { bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
+
+const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
 export async function viewInicio(v) {
-  const em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-  const mes = mesAtual(), ini = mes + '-01';
-  const [socR, cobR, orcR, metasR, avisos, contas, cx, cxMes, saldoR, serieR, peds, itens] = await Promise.all([
-    sb.from('central_socios').select('id,nome,user_id'),
-    sb.from('central_cobrancas').select('devedor,credor,valor,status').neq('status', 'Confirmada'),
-    sb.from('central_orcamentos').select('*'),
-    sb.from('central_metas').select('*'),
-    carregarAvisos(),
-    sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em7).order('vencimento').then(r => r).catch(e => ({ error: e })),
-    sb.from('central_caixa').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).limit(6),
-    sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
+  const mes = mesAtual(), ini = mes + '-01', h = hoje(), em7 = dia(7), em30 = dia(30);
+  const [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, avisos] = await Promise.all([
     sb.rpc('central_saldo'),
-    sb.rpc('central_serie', { p_ate: mes, p_n: 6 }),
-    sb.from('central_pedidos').select('id,numero,status,cliente_nome,canal,data,frete,desconto,origem,atendimento,central_pedido_itens(quantidade,preco_unit,descricao)')
-      .or(`status.not.in.(Entregue,Cancelado),data.gte.${ini}`).order('numero', { ascending: false }),
-    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,estoque_minimo,unidade,custo_unitario,categoria'),
+    sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
+    sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em30).order('vencimento'),
+    sb.from('central_pedidos').select('id,numero,status,cliente_nome,origem,atendimento,frete,desconto,central_pedido_itens(quantidade,preco_unit)').not('status', 'in', '(Entregue,Cancelado)').order('numero'),
+    sb.from('central_itens').select('nome,colecao,categoria,quantidade,estoque_minimo'),
+    sb.from('central_socios').select('*'),
+    sb.from('central_cobrancas').select('*').neq('status', 'Confirmada'),
+    sb.from('central_orcamentos').select('*'),
+    carregarAvisos(),
   ]);
-  if (cx.error) throw cx.error; if (peds.error) throw peds.error; if (itens.error) throw itens.error; if (contas.error) throw contas.error; if (orcR.error) throw orcR.error; if (metasR.error) throw metasR.error;
-  for (const r of [cxMes, saldoR, serieR]) if (r.error) throw r.error;
+  for (const r of [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR]) if (r.error) throw r.error;
 
   const saldo = Number(saldoR.data) || 0;
-  const doMes = cxMes.data;
-  const entMes = doMes.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
-  const saiMes = doMes.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
-  const abertos = peds.data.filter(p => !['Entregue', 'Cancelado'].includes(p.status));
-  const baixo = itens.data.filter(ehBaixo);
-  const valorEstoque = itens.data.reduce((s, i) => s + Math.max(0, Number(i.quantidade)) * (Number(i.custo_unitario) || 0), 0);
-  const pecasProntas = itens.data.filter(i => i.categoria === 'Peça pronta').reduce((s, i) => s + Math.max(0, Number(i.quantidade)), 0);
-  const vendasMesPeds = peds.data.filter(p => p.status !== 'Cancelado' && p.data.startsWith(mes));
-  const vendasMes = vendasMesPeds.reduce((s, p) => s + totalPedido(p), 0);
-  const pecasMes = vendasMesPeds.reduce((s, p) => s + (p.central_pedido_itens || []).reduce((a, x) => a + Number(x.quantidade), 0), 0);
-  const metaV = metaDoMes(metasR.data, mes, 'vendas'), metaP = metaDoMes(metasR.data, mes, 'pecas');
-  const gastosMes = {}; doMes.filter(l => l.tipo === 'saida').forEach(l => gastosMes[l.categoria] = (gastosMes[l.categoria] || 0) + Number(l.valor));
-  const estourados = orcR.data.filter(o => (gastosMes[o.categoria] || 0) > Number(o.valor));
+  const ent = cxMes.data.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
+  const sai = cxMes.data.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
+  const contas = contasR.data, peds = pedsR.data;
+  const aPagar = contas.filter(c => c.tipo === 'pagar').reduce((s, c) => s + Number(c.valor), 0);
+  const aReceber = contas.filter(c => c.tipo === 'receber').reduce((s, c) => s + Number(c.valor), 0);
   const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long', timeZone: 'America/Sao_Paulo' });
-  const h = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' });
-  const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const hr = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' });
+  const saud = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+
+  // ---- o que precisa de ação, do mais urgente pro menos
+  const tarefas = [];
+  const nomeSocio = Object.fromEntries(socR.data.map(s => [s.id, s.nome]));
+  const eu = socR.data.find(s => s.user_id === state.user.id);
+  contas.filter(c => c.vencimento < h).forEach(c => tarefas.push({ tom: 'erro', tipo: 'Conta vencida', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `venceu em ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
+  avisos.forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Pedido do site', txt: `${a.cliente_nome || 'Cliente'} · ${brl(a.total)}`, sub: a.itens || '', acao: 'Decidir', fn: () => irPara('pedidos') }));
+  if (eu) {
+    cobR.data.filter(c => c.credor === eu.id && c.status === 'Paga').forEach(c => tarefas.push({ tom: 'ouro', tipo: 'Confirmar pagamento', txt: `${nomeSocio[c.devedor]} diz que pagou ${brl(c.valor)}`, sub: 'confirme quando ver o dinheiro na conta', acao: 'Ver', fn: () => irPara('socios') }));
+    cobR.data.filter(c => c.devedor === eu.id && c.status === 'Pendente').forEach(c => tarefas.push({ tom: '', tipo: 'Você deve', txt: `${brl(c.valor)} pra ${nomeSocio[c.credor]}`, sub: 'pague e marque "Paguei"', acao: 'Ver', fn: () => irPara('socios') }));
+  }
+  const pendentesOutros = cobR.data.filter(c => !eu || (c.credor !== eu.id && c.devedor !== eu.id) || (c.credor === eu.id && c.status === 'Pendente'));
+  if (pendentesOutros.length) tarefas.push({ tom: '', tipo: 'Acertos entre sócios', txt: `${pendentesOutros.length} cobrança(s) em aberto`, sub: brl(pendentesOutros.reduce((s, c) => s + Number(c.valor), 0)), acao: 'Ver', fn: () => irPara('socios') });
+  contas.filter(c => c.vencimento >= h && c.vencimento <= em7).forEach(c => tarefas.push({ tom: '', tipo: c.tipo === 'pagar' ? 'Conta da semana' : 'A receber na semana', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `vence ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
+  peds.filter(p => p.atendimento === 'A definir' && p.origem === 'site').forEach(p => tarefas.push({ tom: '', tipo: 'Atendimento a definir', txt: `Pedido #${p.numero} · ${p.cliente_nome || 'Sem nome'}`, sub: 'Gubo ou estoque próprio?', acao: 'Abrir', fn: () => formPedido(p.id) }));
+  const gastos = {}; cxMes.data.filter(l => l.tipo === 'saida').forEach(l => gastos[l.categoria] = (gastos[l.categoria] || 0) + Number(l.valor));
+  orcR.data.filter(o => (gastos[o.categoria] || 0) > Number(o.valor)).forEach(o => tarefas.push({ tom: 'erro', tipo: 'Orçamento estourado', txt: `${o.categoria}: ${brl(gastos[o.categoria])} de ${brl(o.valor)}`, sub: `passou ${brl(gastos[o.categoria] - Number(o.valor))} em ${nomeMes}`, acao: 'Ver', fn: () => irPara('relatorios') }));
+  const baixos = [...new Set(itensR.data.filter(ehBaixo).map(i => i.nome))];
+  if (baixos.length) tarefas.push({ tom: '', tipo: 'Estoque baixo', txt: baixos.slice(0, 3).join(', ') + (baixos.length > 3 ? ` e mais ${baixos.length - 3}` : ''), sub: 'abaixo do mínimo', acao: 'Ver', fn: () => irPara('estoque') });
 
   v.innerHTML = `
     ${pageHead(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), `${saud}, ${state.membro.nome}`,
-      `<button class="btn ghost" id="a-cx">+ Lançamento</button><button class="btn primary" id="a-ped">+ Pedido</button>`)}
-    ${(() => { const eu = (socR.data || []).find(x => x.user_id === state.user.id); if (!eu) return '';
-      const cobs = cobR.data || [], devo = cobs.filter(c => c.devedor === eu.id && c.status === 'Pendente'), confirmar = cobs.filter(c => c.credor === eu.id && c.status === 'Paga'), receber = cobs.filter(c => c.credor === eu.id);
-      if (!devo.length && !receber.length) return '';
-      const soma = (a) => brl(a.reduce((t, c) => t + Number(c.valor), 0));
-      return `<div class="alerta" data-go="socios"><span class="badge">${devo.length + confirmar.length || receber.length}</span><div><b>Acertos entre sócios</b><div class="small mute">${[devo.length ? 'você deve ' + soma(devo) : '', receber.length ? 'a receber ' + soma(receber) : '', confirmar.length ? confirmar.length + ' pagamento(s) pra você confirmar' : ''].filter(Boolean).join(' · ')}</div></div><span class="ouro">›</span></div>`; })()}
-    ${avisos.length ? `<div class="alerta" data-go="pedidos"><span class="badge">${avisos.length}</span><div><b>${avisos.length === 1 ? 'Novo pedido pago no site' : avisos.length + ' pedidos pagos no site'}</b><div class="small mute">${esc(avisos.map(a => a.cliente_nome || a.site_ref).join(', '))} · abra Pedidos pra decidir o que fazer</div></div><span class="ouro">›</span></div>` : ''}
-    <div class="kpis">
-      <div class="card gold kpi"><div class="label">Saldo em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div>
-        <div class="sub">Em ${nomeMes}: <span class="ok">+${brl(entMes)}</span> · <span class="erro">−${brl(saiMes)}</span></div></div>
-      <div class="card kpi"><div class="label">Vendas no mês</div><div class="val">${brl(vendasMes)}</div><div class="sub">${metaV ? `${(vendasMes / metaV * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}% da meta de ${brl(metaV)}` : vendasMesPeds.length + ' pedido(s)'}</div>${metaV ? `<div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, vendasMes / metaV * 100).toFixed(1)}%"></i></div>` : ''}</div>
-      <div class="card kpi"><div class="label">Pedidos em aberto</div><div class="val">${abertos.length}</div><div class="sub">${brl(abertos.reduce((s, p) => s + totalPedido(p), 0))} a concluir</div></div>
-      <div class="card kpi"><div class="label">Peças prontas</div><div class="val">${num(pecasProntas)}</div><div class="sub">${brl(valorEstoque)} em estoque a custo</div></div>
-      <div class="card kpi"><div class="label">Estoque baixo</div><div class="val ${baixo.length ? 'erro' : ''}">${baixo.length}</div><div class="sub">${baixo.length ? 'itens pra repor' : 'tudo em dia'}</div></div>
+      '<button class="btn primary registrar" id="registrar">+ Registrar</button>')}
+    <div class="kpis k3">
+      <button class="card gold kpi kpi-link" data-go="caixa"><div class="label">Dinheiro em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}">${brl(saldo)}</div>
+        <div class="sub">em ${nomeMes}: entrou ${brl(ent)} · saiu ${brl(sai)}</div></button>
+      <button class="card kpi kpi-link" data-go="contas"><div class="label">Próximos 30 dias</div><div class="val ${aPagar ? 'erro' : ''}">${aPagar ? '−' + brl(aPagar) : brl(0)}</div>
+        <div class="sub">a pagar${aReceber ? ` · a receber ${brl(aReceber)}` : ''}</div></button>
+      <button class="card kpi kpi-link" data-go="pedidos"><div class="label">Pedidos em aberto</div><div class="val">${peds.length}</div>
+        <div class="sub">${peds.length ? brl(peds.reduce((s, p) => s + totalPedido(p), 0)) + ' a concluir' : 'nenhum agora'}</div></button>
     </div>
-    <div class="cols">
-      <div>
-        <div class="box">
-          <div class="box-head"><h2>Pedidos em andamento</h2><button class="btn ghost sm" data-go="pedidos">Ver todos</button></div>
-          ${abertos.length ? tabelaPedidos(abertos.slice(0, 8)) : '<div class="empty">Nenhum pedido em aberto.</div>'}
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Evolução · 6 meses</h2><button class="btn ghost sm" data-go="relatorios">Relatórios</button></div>
-          <div class="cols2" style="gap:0">${(() => { const ms = serieR.data.map(x => x.mes), sr = { e: serieR.data.map(x => Number(x.entradas)), sx: serieR.data.map(x => Number(x.saidas)), v: serieR.data.map(x => Number(x.vendas)) };
-            return `<div style="padding:14px 16px 10px;border-right:1px solid var(--linha-2)"><div class="small mute" style="margin-bottom:4px">Entradas × saídas</div>${svgBarras(ms, sr.e, sr.sx)}</div>
-              <div style="padding:14px 16px 10px"><div class="small mute" style="margin-bottom:4px">Vendas</div>${svgLinha(ms, sr.v, metaV)}</div>`; })()}</div>
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Últimos lançamentos</h2><button class="btn ghost sm" data-go="caixa">Caixa</button></div>
-          ${cx.data.length ? `<div class="list-mini">${cx.data.slice(0, 6).map(l => `<div class="lm" data-cx="${l.id}"><div><div>${esc(l.descricao || l.categoria)}</div><div class="small mute">${dataBR(l.data)} · ${esc(l.categoria)}</div></div><div class="num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Nenhum lançamento ainda.</div>'}
-        </div>
-      </div>
-      <div>
-        <div class="box">
-          <div class="box-head"><h2>Contas até ${dataBR(em7).slice(0, 5)}</h2><button class="btn ghost sm" data-go="contas">Contas</button></div>
-          ${contas.data.length ? `<div class="list-mini">${contas.data.map(c => `<div class="lm" data-conta="${c.id}"><div><div>${esc(c.descricao)}</div><div class="small ${c.vencimento < hoje() ? 'erro' : 'mute'}">${c.vencimento < hoje() ? 'Venceu' : 'Vence'} ${dataBR(c.vencimento)} · ${esc(c.natureza)}</div></div><div class="num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Nada vencendo nos próximos 7 dias.</div>'}
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Metas de ${nomeMes}</h2><button class="btn ghost sm" id="a-metas">Definir</button></div>
-          <div style="padding:16px 18px 4px">${barraMeta('Vendas', vendasMes, metaV, brl)}${barraMeta('Peças vendidas', pecasMes, metaP, num)}</div>
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Orçamento de ${nomeMes}</h2><button class="btn ghost sm" id="a-orc">Definir</button></div>
-          ${estourados.length ? `<div class="small erro" style="padding:10px 18px 0">Passou do teto: ${estourados.map(o => esc(o.categoria)).join(', ')}</div>` : ''}
-          ${blocoOrcamento(orcR.data, gastosMes)}
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Atalhos</h2></div>
-          <div class="atalhos">
-            <button class="btn ghost" id="a-ent">+ Entrada de estoque</button>
-            <button class="btn ghost" id="a-item">+ Novo item</button>
-            <button class="btn ghost" id="a-ped2">+ Pedido</button>
-            <button class="btn ghost" id="a-cx2">+ Lançamento</button>
-          </div>
-        </div>
-        <div class="box">
-          <div class="box-head"><h2>Repor estoque</h2><button class="btn ghost sm" data-go="estoque">Estoque</button></div>
-          ${baixo.length ? `<div class="list-mini">${baixo.slice(0, 10).map(i => `<div class="lm" data-item="${i.id}"><div><div>${esc(nomeItem(i))}</div><div class="small mute">Mínimo ${num(i.estoque_minimo)} ${esc(i.unidade)}</div></div><div class="num erro serif" style="font-size:18px">${num(i.quantidade)}</div></div>`).join('')}</div>` : '<div class="empty">Nada abaixo do mínimo.</div>'}
-        </div>
-      </div>
+    <div class="box precisa">
+      <div class="box-head"><h2>Precisa de você</h2>${tarefas.length ? `<span class="badge">${tarefas.length}</span>` : ''}</div>
+      ${tarefas.length ? `<div>${tarefas.map((t, i) => `<div class="tarefa ${t.tom}">
+          <div class="t-txt"><div class="t-tipo">${esc(t.tipo)}</div><div class="t-tit">${esc(t.txt)}</div>${t.sub ? `<div class="small mute">${esc(t.sub)}</div>` : ''}</div>
+          <button class="btn ${t.tom === 'erro' ? '' : 'ghost'} sm" data-t="${i}">${esc(t.acao)}</button></div>`).join('')}</div>`
+        : '<div class="tudo-certo"><div class="ok-ic">✓</div><b>Tudo em dia</b><span class="small mute">Nada pendente agora. Use <b>+ Registrar</b> quando algo acontecer.</span></div>'}
     </div>`;
   bindHead(v);
+  v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefas[+b.dataset.t].fn());
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
-  v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
-  v.querySelectorAll('[data-item]').forEach(r => r.onclick = () => detalheItem(r.dataset.item));
-  v.querySelectorAll('[data-cx]').forEach(r => r.onclick = () => formCaixa(cx.data.find(l => l.id === r.dataset.cx)));
-  v.querySelectorAll('[data-conta]').forEach(r => r.onclick = () => formConta(contas.data.find(c => c.id === r.dataset.conta)));
-  $('#a-ped').onclick = $('#a-ped2').onclick = () => formPedido();
-  $('#a-cx').onclick = $('#a-cx2').onclick = () => formCaixa();
-  $('#a-ent').onclick = () => formMovimento(null, 'entrada');
-  $('#a-metas').onclick = () => formMetas();
-  $('#a-orc').onclick = () => formOrcamentos();
-  $('#a-item').onclick = () => formItem();
-  fab(() => formPedido());
+  $('#registrar').onclick = () => abrirRegistrar();
+  const fabBtn = document.createElement('button'); fabBtn.className = 'fab'; fabBtn.textContent = '+'; fabBtn.setAttribute('aria-label', 'Registrar');
+  fabBtn.onclick = () => abrirRegistrar(); v.appendChild(fabBtn);
+}
+
+// um botão só: pergunta o que aconteceu e abre o formulário certo
+export function abrirRegistrar() {
+  const ops = [
+    ['venda', 'Vendi', 'Pedido de cliente (site, Instagram, feira…)'],
+    ['gasto', 'Gastei', 'Saiu dinheiro do caixa da marca'],
+    ['bolso', 'Paguei do meu bolso', 'Compra da marca paga por um sócio'],
+    ['entrada', 'Entrou dinheiro', 'Aporte, recebimento ou outra entrada'],
+    ['estoque', 'Chegou estoque', 'Lote da Gubo, compra de material'],
+    ['conta', 'Conta a pagar', 'Assinatura, aluguel, boleto futuro'],
+  ];
+  openSheet(`${sheetHead('O que aconteceu?', 'Registrar')}
+    <div class="reg-grid">${ops.map(([k, t, d]) => `<button class="reg" data-reg="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`, (el) => {
+    el.querySelectorAll('[data-reg]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.reg;
+      if (k === 'venda') formPedido();
+      else if (k === 'gasto') formCaixa({ tipo: 'saida', data: hoje() });
+      else if (k === 'entrada') formCaixa({ tipo: 'entrada', data: hoje() });
+      else if (k === 'estoque') formMovimento(null, 'entrada');
+      else if (k === 'conta') formConta({ tipo: 'pagar' });
+      else if (k === 'bolso') { const { data } = await sb.from('central_socios').select('*').order('participacao', { ascending: false }).order('nome'); formRateio(data || []); }
+    });
+  });
 }

@@ -3,21 +3,21 @@ import { nomeItem } from './estoque.js';
 import { irPara } from './rotas.js';
 import { render } from './shell.js';
 import { NOTION } from './shell.js';
-import { bindHead, confirmar, formData, pageHead } from './ui.js';
+import { ICON, bindHead, confirmar, formData, pageHead } from './ui.js';
 
 export async function viewMais(v) {
   const dono = state.membro.papel === 'dono';
-  v.innerHTML = `${pageHead('Swamp Chill', 'Mais')}
-    <div class="box list-mini">
-      <div class="lm" data-go="socios"><div>Sócios<div class="small mute">Compras do próprio bolso e acertos</div></div><span class="ouro">›</span></div>
-      <div class="lm" data-go="contas"><div>Contas<div class="small mute">A pagar e a receber</div></div><span class="ouro">›</span></div>
-      <div class="lm" data-go="calculadora"><div>Calculadora<div class="small mute">Preço, taxas e margem</div></div><span class="ouro">›</span></div>
-      <div class="lm" data-go="relatorios"><div>Relatórios<div class="small mute">Fechamento do mês em PDF</div></div><span class="ouro">›</span></div>
-      <div class="lm" data-go="equipe"><div>Equipe<div class="small mute">${dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso'}</div></div><span class="ouro">›</span></div>
-      ${dono ? '<div class="lm" data-go="log"><div>Log de atividades<div class="small mute">Tudo que foi criado, editado ou excluído</div></div><span class="ouro">›</span></div>' : ''}
-      <a class="lm" href="${NOTION.organizacao}" target="_blank" rel="noopener" style="text-decoration:none"><div>Notion · Organização<div class="small mute">Abre no Notion</div></div><span class="ouro">↗</span></a>
-      <a class="lm" href="${NOTION.tarefas}" target="_blank" rel="noopener" style="text-decoration:none"><div>Notion · Tarefas SWC<div class="small mute">Abre no Notion</div></div><span class="ouro">↗</span></a>
-      <div class="lm" data-go="conta"><div>Minha conta<div class="small mute">Senha e sair</div></div><span class="ouro">›</span></div>
+  const item = (go, icone, t, d) => `<button class="mais-card" data-go="${go}">${ICON[icone] || ''}<b>${t}</b><span>${d}</span></button>`;
+  const link = (href, icone, t, d) => `<a class="mais-card" href="${href}" target="_blank" rel="noopener">${ICON[icone] || ''}<b>${t} ↗</b><span>${d}</span></a>`;
+  v.innerHTML = `${pageHead('Ferramentas e configurações', 'Mais')}
+    <div class="mais-grid">
+      ${item('relatorios', 'relatorios', 'Relatórios', 'Fechamento do mês, gráficos, metas e orçamento')}
+      ${item('calculadora', 'calculadora', 'Calculadora', 'Preço de venda, taxas e margem')}
+      ${item('equipe', 'equipe', 'Equipe', dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso')}
+      ${dono ? item('log', 'log', 'Log de atividades', 'Tudo que foi criado, editado ou excluído') : ''}
+      ${item('conta', 'conta', 'Minha conta', 'Senha e sair')}
+      ${link(NOTION.organizacao, 'notion', 'Notion · Organização', 'Página da SWC no Notion')}
+      ${link(NOTION.tarefas, 'tarefas', 'Notion · Tarefas', 'Sprints e tarefas da semana')}
     </div>`;
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
 }

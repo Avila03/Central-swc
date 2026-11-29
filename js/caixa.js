@@ -1,5 +1,6 @@
 import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje, mesAtual, num, sb, state, toNum, toast } from './core.js';
 import { barraOrc, blocoOrcamento, formOrcamentos } from './metas.js';
+import { irPara } from './rotas.js';
 import { renderView } from './shell.js';
 import { dividirLancamento } from './socios.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
@@ -30,34 +31,26 @@ export async function viewCaixa(v) {
   const nomeMes = (m) => m === 'Tudo' ? 'Tudo' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
 
   v.innerHTML = `
-    ${pageHead('Entradas, saídas e aportes', 'Caixa', `<button class="btn ghost" id="col">Resultado por coleção</button><button class="btn primary" id="novo">+ Lançamento</button>`)}
-    <div class="kpis k4 k4d">
-      <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div><div class="sub">todos os lançamentos</div></div>
-      <div class="card kpi"><div class="label">Entradas · ${nomeMes(f)}</div><div class="val ok">${brl(ent)}</div></div>
-      <div class="card kpi"><div class="label">Saídas · ${nomeMes(f)}</div><div class="val erro">${brl(sai)}</div></div>
-      <div class="card kpi"><div class="label">Resultado · ${nomeMes(f)}</div><div class="val ${ent - sai < 0 ? 'erro' : ''}">${brl(ent - sai)}</div></div>
+    ${pageHead('Tudo que entrou e saiu', 'Caixa', `<button class="btn primary" id="novo">+ Lançamento</button>`)}
+    <div class="kpis k3">
+      <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}">${brl(saldo)}</div></div>
+      <div class="card kpi"><div class="label">Entrou · ${nomeMes(f)}</div><div class="val ok">${brl(ent)}</div></div>
+      <div class="card kpi"><div class="label">Saiu · ${nomeMes(f)}</div><div class="val erro">${brl(sai)}</div></div>
     </div>
     <div class="toolbar"><div class="chips">${[...meses, 'Tudo'].map(m => `<button class="chip ${m === f ? 'on' : ''}" data-m="${m}">${nomeMes(m)}</button>`).join('')}</div>
       <span class="count">${f === 'Tudo' ? base.length : lista.length} lançamentos${temMais ? ` · mostrando ${lista.length}` : ''}</span></div>
-    <div class="cols">
-      <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr>
-          <th>Data</th><th>Descrição</th><th class="hide-m">Categoria</th><th class="hide-m">Coleção</th><th class="hide-m">Pessoa</th><th class="hide-m">Forma</th><th class="r">Valor</th></tr></thead><tbody>
-        ${lista.map(l => `<tr data-cx="${l.id}"><td class="num">${dataBR(l.data)}</td>
-          <td><div class="t">${esc(l.descricao || l.categoria)}${l.comprovante_url ? ` <a href="${esc(l.comprovante_url)}" target="_blank" rel="noopener" class="ouro" title="Abrir comprovante" data-stop>📎</a>` : ''}</div><div class="s hide-d">${esc(l.categoria)}</div></td>
-          <td class="hide-m"><span class="pill">${esc(l.categoria)}</span></td><td class="hide-m mute">${esc(l.colecao || '—')}</td>
-          <td class="hide-m mute">${esc(l.pessoa || '—')}</td><td class="hide-m mute">${esc(l.forma_pagamento || '—')}</td>
+    <div class="box">${lista.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr></thead><tbody>
+        ${lista.map(l => `<tr data-cx="${l.id}"><td class="num mute" style="width:110px">${dataBR(l.data)}</td>
+          <td><div class="t">${esc(l.descricao || l.categoria)}${l.comprovante_url ? ` <a href="${esc(l.comprovante_url)}" target="_blank" rel="noopener" class="ouro" title="Abrir comprovante" data-stop>📎</a>` : ''}</div>
+            <div class="s">${[l.categoria, l.pessoa].filter(Boolean).map(esc).join(' · ')}</div></td>
           <td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}
-        </tbody></table></div>${temMais ? '<div style="padding:12px;text-align:center"><button class="btn ghost sm" id="mais-cx">Carregar mais 200</button></div>' : ''}` : '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>
-      <div class="box"><div class="box-head"><h2>${f === 'Tudo' ? 'Para onde foi' : 'Orçamento · ' + nomeMes(f)}</h2><button class="btn ghost sm" id="orc">Definir orçamento</button></div>
-        ${f === 'Tudo' ? (cats.length ? `<div style="padding:16px 18px">${cats.map(([c, val]) => barraOrc(c, val, null, cats[0][1])).join('')}</div>` : '<div class="empty">Sem saídas.</div>') : blocoOrcamento(orcR.data, porCat)}
-      </div>
-    </div>`;
+      </tbody></table></div>${temMais ? '<div style="padding:12px;text-align:center"><button class="btn ghost sm" id="mais-cx">Carregar mais 200</button></div>' : ''}` : '<div class="empty">Nenhum lançamento nesse período.</div>'}</div>
+    <p class="small mute">Orçamento por categoria, gráficos e resultado por coleção ficam em <a href="#" id="ir-rel" class="ouro">Relatórios</a>.</p>`;
   bindHead(v);
   v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { state.filtros.caixa = b.dataset.m; viewCaixa(v); });
   v.querySelectorAll('[data-cx]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formCaixa(data.find(l => l.id === r.dataset.cx)); });
-  $('#col').onclick = async () => { const r = await sb.from('central_caixa').select('tipo,valor,categoria,colecao'); if (r.error) return erro(r.error); resumoColecoes(r.data); };
+  $('#ir-rel').onclick = (e) => { e.preventDefault(); irPara('relatorios'); };
   const mais = $('#mais-cx'); if (mais) mais.onclick = () => { caixaPag.limite += 200; viewCaixa(v); };
-  $('#orc').onclick = () => formOrcamentos();
   $('#novo').onclick = () => formCaixa();
   fab(() => formCaixa());
 }

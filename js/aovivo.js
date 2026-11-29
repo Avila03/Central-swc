@@ -3,7 +3,7 @@ import { carregarAvisos } from './pedidos.js';
 import { renderView } from './shell.js';
 
 export const TABELAS_AO_VIVO = ['central_itens', 'central_mov_estoque', 'central_pedidos', 'central_pedido_itens', 'central_caixa', 'central_contas',
-  'central_avisos_site', 'central_orcamentos', 'central_metas', 'central_membros', 'central_convites', 'central_log'];
+  'central_avisos_site', 'central_orcamentos', 'central_metas', 'central_socios', 'central_rateios', 'central_cobrancas', 'central_membros', 'central_convites', 'central_log'];
 
 export const aoVivo = { canal: null, timer: null, pendente: false, status: 'conectando' };
 

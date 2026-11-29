@@ -1,6 +1,7 @@
 import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje, mesAtual, num, sb, state, toNum, toast } from './core.js';
 import { barraOrc, blocoOrcamento, formOrcamentos } from './metas.js';
 import { renderView } from './shell.js';
+import { dividirLancamento } from './socios.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
 export const caixaPag = { limite: 200 };
@@ -99,6 +100,7 @@ export function formCaixa(l = null) {
       <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(x.comprovante_url)}" placeholder="https://drive.google.com/…">
         ${x.comprovante_url ? `<a class="small ouro" href="${esc(x.comprovante_url)}" target="_blank" rel="noopener">Abrir comprovante ↗</a>` : ''}</div>
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
+      ${editando && x.tipo === 'saida' ? '<button type="button" class="btn ghost block" id="dividir" style="margin-top:10px">Foi pago do bolso? Dividir entre sócios</button>' : ''}
     </form>`, (el) => {
     const setCats = () => { const arr = tipo === 'entrada' ? CAT_ENTRADA : CAT_SAIDA; $('#cat', el).innerHTML = opts(arr, arr.includes(x.categoria) ? x.categoria : arr[0]); };
     setCats();
@@ -113,6 +115,7 @@ export function formCaixa(l = null) {
       if (r.error) return erro(r.error);
       closeSheet(); toast('Lançamento salvo'); renderView();
     };
+    const dv = $('#dividir', el); if (dv) dv.onclick = () => dividirLancamento(x);
     const del = $('#del', el);
     if (del) del.onclick = async () => {
       if (!await confirmar(`Excluir este lançamento de ${brl(x.valor)}? Isso não tem volta.`)) return;

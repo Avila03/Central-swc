@@ -2,6 +2,7 @@ import { aoVivo, iniciarTempoReal, pintarStatus } from './aovivo.js';
 import { viewCaixa } from './caixa.js';
 import { viewCalculadora } from './calculadora.js';
 import { viewContas } from './contas.js';
+import { viewSocios } from './socios.js';
 import { $, erro, esc, state } from './core.js';
 import { viewConta, viewEquipe, viewLog, viewMais } from './equipe.js';
 import { viewEstoque } from './estoque.js';
@@ -12,7 +13,7 @@ import { gravarRota, irPara, reabrirDaRota, rotaState } from './rotas.js';
 import { ICON, LET, esqueleto } from './ui.js';
 
 export const TABS = () => [
-  ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['contas', 'Contas'],
+  ['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['caixa', 'Caixa'], ['contas', 'Contas'], ['socios', 'Sócios'],
   ['sep'], ['calculadora', 'Calculadora'], ['relatorios', 'Relatórios'],
   ['sep'], ['equipe', 'Equipe'], ...(state.membro.papel === 'dono' ? [['log', 'Log de atividades']] : []), ['conta', 'Minha conta'],
 ];
@@ -22,7 +23,7 @@ export const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['est
 
 export function render() {
   const tab = state.tab;
-  const ativoMobile = ['equipe', 'log', 'conta', 'mais', 'contas', 'calculadora', 'relatorios'].includes(tab) ? 'mais' : tab;
+  const ativoMobile = ['equipe', 'log', 'conta', 'mais', 'contas', 'socios', 'calculadora', 'relatorios'].includes(tab) ? 'mais' : tab;
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="side">
@@ -50,7 +51,7 @@ export function render() {
 
 export async function renderView() {
   const v = $('#view');
-  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
+  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, socios: viewSocios, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
   try {
     await (views[state.tab] || viewInicio)(v);
     v.removeAttribute('aria-busy');

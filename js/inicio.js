@@ -11,7 +11,9 @@ import { bindHead, fab, pageHead } from './ui.js';
 export async function viewInicio(v) {
   const em7 = new Date(Date.now() + 7 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const mes = mesAtual(), ini = mes + '-01';
-  const [orcR, metasR, avisos, contas, cx, cxMes, saldoR, serieR, peds, itens] = await Promise.all([
+  const [socR, cobR, orcR, metasR, avisos, contas, cx, cxMes, saldoR, serieR, peds, itens] = await Promise.all([
+    sb.from('central_socios').select('id,nome,user_id'),
+    sb.from('central_cobrancas').select('devedor,credor,valor,status').neq('status', 'Confirmada'),
     sb.from('central_orcamentos').select('*'),
     sb.from('central_metas').select('*'),
     carregarAvisos(),
@@ -48,6 +50,11 @@ export async function viewInicio(v) {
   v.innerHTML = `
     ${pageHead(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), `${saud}, ${state.membro.nome}`,
       `<button class="btn ghost" id="a-cx">+ Lançamento</button><button class="btn primary" id="a-ped">+ Pedido</button>`)}
+    ${(() => { const eu = (socR.data || []).find(x => x.user_id === state.user.id); if (!eu) return '';
+      const cobs = cobR.data || [], devo = cobs.filter(c => c.devedor === eu.id && c.status === 'Pendente'), confirmar = cobs.filter(c => c.credor === eu.id && c.status === 'Paga'), receber = cobs.filter(c => c.credor === eu.id);
+      if (!devo.length && !receber.length) return '';
+      const soma = (a) => brl(a.reduce((t, c) => t + Number(c.valor), 0));
+      return `<div class="alerta" data-go="socios"><span class="badge">${devo.length + confirmar.length || receber.length}</span><div><b>Acertos entre sócios</b><div class="small mute">${[devo.length ? 'você deve ' + soma(devo) : '', receber.length ? 'a receber ' + soma(receber) : '', confirmar.length ? confirmar.length + ' pagamento(s) pra você confirmar' : ''].filter(Boolean).join(' · ')}</div></div><span class="ouro">›</span></div>`; })()}
     ${avisos.length ? `<div class="alerta" data-go="pedidos"><span class="badge">${avisos.length}</span><div><b>${avisos.length === 1 ? 'Novo pedido pago no site' : avisos.length + ' pedidos pagos no site'}</b><div class="small mute">${esc(avisos.map(a => a.cliente_nome || a.site_ref).join(', '))} · abra Pedidos pra decidir o que fazer</div></div><span class="ouro">›</span></div>` : ''}
     <div class="kpis">
       <div class="card gold kpi"><div class="label">Saldo em caixa</div><div class="val ${saldo < 0 ? 'erro' : ''}" style="font-size:34px">${brl(saldo)}</div>

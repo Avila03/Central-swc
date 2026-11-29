@@ -8,7 +8,7 @@ import { relState } from './relatorios.js';
 import { render } from './shell.js';
 import { closeSheet } from './ui.js';
 
-export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/caixa', contas: '/contas', calculadora: '/calculadora',
+export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/caixa', contas: '/contas', socios: '/socios', calculadora: '/calculadora',
   relatorios: '/relatorios', equipe: '/equipe', log: '/log', conta: '/conta', mais: '/mais' };
 
 export const TAB_DA_ROTA = Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k]));

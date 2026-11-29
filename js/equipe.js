@@ -9,6 +9,7 @@ export async function viewMais(v) {
   const dono = state.membro.papel === 'dono';
   v.innerHTML = `${pageHead('Swamp Chill', 'Mais')}
     <div class="box list-mini">
+      <div class="lm" data-go="socios"><div>Sócios<div class="small mute">Compras do próprio bolso e acertos</div></div><span class="ouro">›</span></div>
       <div class="lm" data-go="contas"><div>Contas<div class="small mute">A pagar e a receber</div></div><span class="ouro">›</span></div>
       <div class="lm" data-go="calculadora"><div>Calculadora<div class="small mute">Preço, taxas e margem</div></div><span class="ouro">›</span></div>
       <div class="lm" data-go="relatorios"><div>Relatórios<div class="small mute">Fechamento do mês em PDF</div></div><span class="ouro">›</span></div>

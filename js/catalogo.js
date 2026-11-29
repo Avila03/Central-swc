@@ -2,9 +2,31 @@ import { $, brl, erro, esc, sb, toNum, toast } from './core.js';
 import { renderView } from './shell.js';
 import { closeSheet, openSheet, sheetHead } from './ui.js';
 
+// Catálogo da loja lido direto do repositório público (funciona em qualquer hospedagem, sem proxy).
+// Mesmas regras da loja (lib/catalog-server.js): só produtos ativos; variantes = cores × tamanhos; mesmo SKU.
+const CATALOGO_URL = 'https://raw.githubusercontent.com/Avila03/SWC/main/data/catalog.json';
+const COLOR_CODES = { 'preto': 'PRET', 'branco': 'BRAN', 'verde musgo': 'VMG', 'cinza': 'CINZ', 'off-white': 'OFFW', 'offwhite': 'OFFW', 'marrom': 'MARR' };
+const colorCode = (c) => COLOR_CODES[String(c).toLowerCase()] || String(c).normalize('NFKD').replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase();
+const skuOf = (id, color, size) => 'SWC-' + String(id).toUpperCase() + '-' + colorCode(color) + '-' + size;
+export async function lerCatalogoSite() {
+  const r = await fetch(CATALOGO_URL, { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const c = await r.json();
+  const products = (c.products || [])
+    .filter(p => p && p.active === true && typeof p.id === 'string' && Number.isSafeInteger(p.priceCents) && p.priceCents > 0)
+    .map(p => {
+      const colors = Array.isArray(p.colors) && p.colors.length ? p.colors : Object.keys(p.imagesByColor || {});
+      const sizes = Array.isArray(p.sizes) && p.sizes.length ? p.sizes : (c.defaultSizes || ['P', 'M', 'G']);
+      return { id: p.id, name: p.name, collection: p.collection || null, priceCents: p.priceCents,
+        variants: colors.flatMap(color => sizes.map(size => ({ sku: skuOf(p.id, color, size), color, size }))) };
+    });
+  const collections = (c.collections || []).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string').map(x => ({ id: x.id, name: x.name }));
+  return { products, collections };
+}
+
 export async function importarCatalogo() {
   let cat;
-  try { const r = await fetch('/site-api/catalog', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); cat = await r.json(); }
+  try { cat = await lerCatalogoSite(); }
   catch (e) { return erro('Não consegui ler o catálogo do site (' + e.message + ')'); }
   const { data: itens, error } = await sb.from('central_itens').select('sku').not('sku', 'is', null);
   if (error) return erro(error);

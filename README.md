@@ -13,3 +13,10 @@ Site estático (HTML + ES modules, sem build) com Supabase (projeto Swamp Chill,
 - `supabase/` — referência do schema aplicado.
 
 Ao publicar mudança, suba o `?v=` do `app.js` no `index.html` para as telas abertas se atualizarem.
+
+## Hospedagem
+Funciona em qualquer hospedagem de site estático (sem build).
+- **Hostinger:** `.htaccess` faz as rotas (`/estoque`, `/caixa`…) abrirem o painel, força HTTPS e bloqueia `supabase/` e `README.md`.
+- **Vercel:** `vercel.json` faz o mesmo.
+- O catálogo da loja é lido de `raw.githubusercontent.com/Avila03/SWC/main/data/catalog.json` (mesmas regras de SKU da loja).
+- Ao trocar de domínio, adicione o novo endereço em Supabase → Authentication → URL Configuration (Site URL e Redirect URLs `https://<domínio>/**`).

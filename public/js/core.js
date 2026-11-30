@@ -1,8 +1,6 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { sb } from './api.js';
 
-export const sb = createClient(window.SWC_CONFIG.url, window.SWC_CONFIG.key, {
-  auth: { persistSession: true, autoRefreshToken: true }
-});
+export { sb };
 
 export const $ = (s, el = document) => el.querySelector(s);
 

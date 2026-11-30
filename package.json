@@ -1,0 +1,17 @@
+{
+  "name": "swc-central",
+  "private": true,
+  "description": "SWC Central: painel interno da Swamp Chill (Node + MySQL no Hostinger).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "mysql2": "^3.11.0"
+  }
+}

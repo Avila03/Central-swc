@@ -9,8 +9,8 @@ function lerRetornoEmail() {
   const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
   const erroLink = h.get('error_description') || q.get('error_description');
   const tipo = h.get('type') || q.get('type');
+  if (tipo || erroLink) history.replaceState({}, '', location.pathname);
   if (erroLink) {
-    history.replaceState({}, '', location.pathname);
     setTimeout(() => toast(/expired|invalid/i.test(erroLink) ? 'Esse link expirou ou já foi usado. Peça um novo.' : 'Link inválido: ' + erroLink, 6000), 300);
   }
   return tipo;
@@ -39,7 +39,6 @@ export async function iniciar() {
     if (!s) { pararTempoReal(); state.user = null; state.membro = null; renderLogin(); }
   });
   const { data: { session } } = await sb.auth.getSession();
-  if (location.hash.includes('access_token')) history.replaceState({}, '', location.pathname + location.search);
   if (!session) return renderLogin();
   if (tipoLink === 'signup') setTimeout(() => toast('E-mail confirmado. Bem-vindo ao SWC Central.', 4500), 600);
   state.user = session.user;
@@ -49,7 +48,6 @@ export async function iniciar() {
 
 export async function carregarMembro() {
   try {
-    await sb.rpc('central_aceitar_convite');
     const { data, error } = await sb.from('central_membros').select('*').eq('user_id', state.user.id).maybeSingle();
     if (error) throw error;
     if (!data) return renderSemAcesso();
@@ -107,7 +105,7 @@ export function renderLogin(modo = 'entrar') {
       }
     } catch (err) {
       const m = err.message || '';
-      toast(m.includes('Invalid login') ? 'E-mail ou senha incorretos' : m.includes('not confirmed') ? 'Confirme seu e-mail pelo link enviado' : 'Erro: ' + m, 4500);
+      toast(m || 'Erro ao entrar', 4500);
     } finally { btn.disabled = false; }
   };
 }

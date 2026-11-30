@@ -1,22 +1,33 @@
 # SWC Central
 
-Painel interno da Swamp Chill: pedidos, estoque, caixa, contas, metas, orçamento, relatórios e log.
-Site estático (HTML + ES modules, sem build) com Supabase (projeto Swamp Chill, tabelas `central_*`) e tempo real.
+Painel interno da Swamp Chill: pedidos, estoque, caixa, contas, metas, orçamento, sócios, relatórios e log.
+App Node.js no Hostinger com banco **MySQL** do próprio Hostinger (o mesmo da loja). Até 30/11/2026 usava Supabase.
 
 ## Estrutura
-- `app.js` — ponto de entrada (carrega os módulos e inicia).
-- `js/core.js` — cliente Supabase, utilidades, constantes e estado.
-- `js/ui.js` — ícones, painel lateral, cabeçalhos, esqueleto de carregamento.
-- `js/rotas.js` — endereço de cada tela (F5, voltar/avançar, links).
-- `js/auth.js` · `js/shell.js` · `js/aovivo.js` · `js/versao.js` — login, menu, tempo real, atualização de versão.
-- Telas: `inicio`, `pedidos`, `estoque`, `catalogo`, `caixa`, `contas`, `metas` (metas + orçamento), `calculadora`, `relatorios`, `graficos`, `equipe` (equipe, log, conta).
-- `supabase/` — referência do schema aplicado.
+- `server.js` — servidor: arquivos do painel (`public/`) e a API (`/api/*`).
+- `lib/db.js` — conexão com o MySQL (credenciais só nas variáveis `DB_*`).
+- `lib/schema.js` — tabelas e colunas liberadas para o painel e quem pode ler/criar/editar/excluir (antes: RLS).
+- `lib/dados.js` — consultas do painel e as regras que antes eram gatilhos: log, saldo do estoque, baixa de pedido,
+  cancelamento devolvendo estoque, confirmação de cobrança só por quem recebeu.
+- `lib/rpc.js` — funções: quitar conta, aviso do site → pedido, rateio entre sócios, saldo, série mensal, meses.
+- `lib/auth.js` — login próprio (bcrypt, cookie HttpOnly), convites, confirmação de e-mail e redefinição de senha.
+- `lib/mail.js` — e-mails por `contato@swampchill.com.br` (Hostinger Mail API).
+- `lib/migrar.js` — cria as tabelas (`db/central.sql`) e faz a importação única do Supabase.
+- `public/` — o painel (HTML + ES modules, sem build). `public/js/api.js` imita o cliente do Supabase para as telas não mudarem.
+- `docs/supabase-legado/` — schema antigo, só para consulta.
 
-Ao publicar mudança, suba o `?v=` do `app.js` no `index.html` para as telas abertas se atualizarem.
+Ao publicar mudança no painel, suba o `?v=` do `app.js` no `public/index.html` e o `CACHE` do `public/sw.js`.
 
-## Hospedagem
-Funciona em qualquer hospedagem de site estático (sem build).
-- **Hostinger:** `.htaccess` faz as rotas (`/estoque`, `/caixa`…) abrirem o painel, força HTTPS e bloqueia `supabase/` e `README.md`.
-- **Vercel:** `vercel.json` faz o mesmo.
-- O catálogo da loja é lido de `raw.githubusercontent.com/Avila03/SWC/main/data/catalog.json` (mesmas regras de SKU da loja).
-- Ao trocar de domínio, adicione o novo endereço em Supabase → Authentication → URL Configuration (Site URL e Redirect URLs `https://<domínio>/**`).
+## Variáveis de ambiente (hPanel → Node.js)
+`DB_HOST` (127.0.0.1), `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MAIL_API_TOKEN`, `MAIL_MAILBOX_ID`,
+`CENTRAL_URL` (https://central.swampchill.com.br) e, só para a importação, `MIGRACAO_SUPABASE_URL` e `MIGRACAO_SUPABASE_KEY`
+(chave pública do Supabase).
+
+## Importação do Supabase
+Na primeira vez que o dono entra no painel novo com o e-mail e a senha de sempre, o servidor entra no Supabase com esse
+login, copia todas as tabelas `central_*` e cria a conta local com a mesma senha. Depois disso o Supabase não é mais usado.
+Outras pessoas da equipe entram por "Esqueci a senha". Para repetir a importação (apaga os dados atuais do painel):
+`POST /api/admin/reimportar` com `{ "senha": "..." }`, só para o dono.
+
+## Tempo real
+O painel consulta `/api/rev` a cada 5 s; qualquer alteração no banco aumenta esse número e as telas se atualizam.

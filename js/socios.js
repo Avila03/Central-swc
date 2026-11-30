@@ -38,7 +38,7 @@ export async function viewSocios(v) {
   const saldos = saldosSocios(socios, rateios, cobrancas);
   const eu = meuSocio(socios);
   const abertas = cobrancas.filter(c => c.status !== 'Confirmada');
-  const paraEuConfirmar = eu ? abertas.filter(c => c.credor === eu.id) : [];
+  const paraEuConfirmar = eu ? abertas.filter(c => c.credor === eu.id && c.status === 'Paga') : [];
   const dono = state.membro.papel === 'dono';
   const somaPart = socios.reduce((a, s) => a + Number(s.participacao), 0);
 

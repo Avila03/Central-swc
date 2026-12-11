@@ -48,3 +48,20 @@ export const CAT_SAIDA = ['Produção', 'Matéria-prima', 'Frete', 'Embalagem', 
 export const FORMAS = ['Pix', 'Cartão', 'Dinheiro', 'Mercado Pago', 'Transferência', 'Outro'];
 
 export const state = { user: null, membro: null, tab: 'inicio', filtros: { estoque: 'Todos', pedidos: 'Ativos', caixa: mesAtual() }, busca: '' };
+
+// soma meses a uma data AAAA-MM-DD, parando no último dia do mês (31/01 + 1 = 28/02)
+export function somarMeses(iso, n) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const alvo = new Date(Date.UTC(a, m - 1 + n, 1));
+  const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(d, ultimo));
+  return alvo.toISOString().slice(0, 10);
+}
+
+// divide em n partes de centavos; a sobra fica na última
+export function partesIguais(valor, n) {
+  const c = Math.round(Number(valor) * 100), base = Math.floor(c / n);
+  return Array.from({ length: n }, (_, i) => (base + (i === n - 1 ? c - base * n : 0)) / 100);
+}
+
+export const PARCELAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24];

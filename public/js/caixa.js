@@ -2,7 +2,7 @@ import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje,
 import { barraOrc, blocoOrcamento, formOrcamentos } from './metas.js';
 import { irPara } from './rotas.js';
 import { renderView } from './shell.js';
-import { dividirLancamento } from './socios.js';
+import { formGasto } from './gasto.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
 export const caixaPag = { limite: 200 };
@@ -31,7 +31,7 @@ export async function viewCaixa(v) {
   const nomeMes = (m) => m === 'Tudo' ? 'Tudo' : new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
 
   v.innerHTML = `
-    ${pageHead('Tudo que entrou e saiu', 'Caixa', `<button class="btn primary" id="novo">+ Lançamento</button>`)}
+    ${pageHead('Tudo que entrou e saiu', 'Caixa', `<button class="btn ghost" id="nova-ent">+ Entrada</button><button class="btn primary" id="novo">+ Gasto</button>`)}
     <div class="kpis k3">
       <div class="card gold kpi"><div class="label">Saldo atual</div><div class="val ${saldo < 0 ? 'erro' : ''}">${brl(saldo)}</div></div>
       <div class="card kpi"><div class="label">Entrou · ${nomeMes(f)}</div><div class="val ok">${brl(ent)}</div></div>
@@ -51,8 +51,9 @@ export async function viewCaixa(v) {
   v.querySelectorAll('[data-cx]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formCaixa(data.find(l => l.id === r.dataset.cx)); });
   $('#ir-rel').onclick = (e) => { e.preventDefault(); irPara('relatorios'); };
   const mais = $('#mais-cx'); if (mais) mais.onclick = () => { caixaPag.limite += 200; viewCaixa(v); };
-  $('#novo').onclick = () => formCaixa();
-  fab(() => formCaixa());
+  $('#novo').onclick = () => formGasto();
+  $('#nova-ent').onclick = () => formCaixa({ tipo: 'entrada', data: hoje() });
+  fab(() => formGasto());
 }
 
 export function resumoColecoes(data) {
@@ -93,7 +94,6 @@ export function formCaixa(l = null) {
       <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(x.comprovante_url)}" placeholder="https://drive.google.com/…">
         ${x.comprovante_url ? `<a class="small ouro" href="${esc(x.comprovante_url)}" target="_blank" rel="noopener">Abrir comprovante ↗</a>` : ''}</div>
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
-      ${editando && x.tipo === 'saida' ? '<button type="button" class="btn ghost block" id="dividir" style="margin-top:10px">Foi pago do bolso? Dividir entre sócios</button>' : ''}
     </form>`, (el) => {
     const setCats = () => { const arr = tipo === 'entrada' ? CAT_ENTRADA : CAT_SAIDA; $('#cat', el).innerHTML = opts(arr, arr.includes(x.categoria) ? x.categoria : arr[0]); };
     setCats();
@@ -108,7 +108,6 @@ export function formCaixa(l = null) {
       if (r.error) return erro(r.error);
       closeSheet(); toast('Lançamento salvo'); renderView();
     };
-    const dv = $('#dividir', el); if (dv) dv.onclick = () => dividirLancamento(x);
     const del = $('#del', el);
     if (del) del.onclick = async () => {
       if (!await confirmar(`Excluir este lançamento de ${brl(x.valor)}? Isso não tem volta.`)) return;

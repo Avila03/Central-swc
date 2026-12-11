@@ -279,6 +279,26 @@ CREATE TABLE IF NOT EXISTS central_cobrancas (
   CONSTRAINT central_cobrancas_credor_fk FOREIGN KEY (credor) REFERENCES central_socios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS central_assinaturas (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  nome VARCHAR(200) NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  ciclo VARCHAR(10) NOT NULL DEFAULT 'Mensal',
+  proxima DATE NOT NULL,
+  pago_por CHAR(36) NULL,
+  categoria VARCHAR(100) NOT NULL DEFAULT 'Ferramentas / assinaturas',
+  forma_pagamento VARCHAR(40) NULL,
+  status VARCHAR(12) NOT NULL DEFAULT 'Ativa',
+  link VARCHAR(1000) NULL,
+  obs TEXT NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY central_assinaturas_proxima_idx (proxima),
+  CONSTRAINT central_assinaturas_ciclo_chk CHECK (ciclo IN ('Mensal','Anual')),
+  CONSTRAINT central_assinaturas_status_chk CHECK (status IN ('Ativa','Pausada','Cancelada')),
+  CONSTRAINT central_assinaturas_valor_chk CHECK (valor > 0),
+  CONSTRAINT central_assinaturas_pagador_fk FOREIGN KEY (pago_por) REFERENCES central_socios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- contador de alterações: o painel consulta a cada poucos segundos para se atualizar sozinho
 CREATE TABLE IF NOT EXISTS central_revisao (
   id TINYINT NOT NULL PRIMARY KEY,

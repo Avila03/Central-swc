@@ -1,4 +1,4 @@
-import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, NATUREZAS, RECORRENCIAS, brl, dataBR, erro, esc, fmtIn, hoje, num, sb, toNum, toast } from './core.js';
+import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, NATUREZAS, PARCELAS, RECORRENCIAS, brl, dataBR, erro, esc, fmtIn, hoje, num, partesIguais, sb, somarMeses, toNum, toast } from './core.js';
 import { renderView } from './shell.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
@@ -19,7 +19,7 @@ export async function viewContas(v) {
   if (filtro === 'Pagas') lista = lista.filter(c => c.status === 'Pago').sort((a, b) => (b.pago_em || '').localeCompare(a.pago_em || ''));
 
   v.innerHTML = `
-    ${pageHead('Assinaturas, boletos e valores a receber', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
+    ${pageHead('Boletos, parcelas e valores a receber', 'Contas', `<button class="btn ghost" id="nova-r">+ A receber</button><button class="btn primary" id="nova-p">+ A pagar</button>`)}
     <div class="kpis k3">
       <div class="card kpi"><div class="label">A pagar</div><div class="val erro">${brl(soma(pend, 'pagar'))}</div><div class="sub">${pend.filter(c => c.tipo === 'pagar').length} conta(s) pendente(s)</div></div>
       <div class="card kpi"><div class="label">A receber</div><div class="val ok">${brl(soma(pend, 'receber'))}</div><div class="sub">${pend.filter(c => c.tipo === 'receber').length} conta(s)</div></div>
@@ -39,7 +39,7 @@ export async function viewContas(v) {
           <td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td>
           <td class="r" style="width:1%">${c.status === 'Pendente' ? `<button class="btn sm" data-quitar="${c.id}" data-stop>${c.tipo === 'pagar' ? 'Pagar' : 'Recebi'}</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma conta aqui.</div>'}</div>
-    <p class="small mute">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento.</p>`;
+    <p class="small mute">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento. Assinaturas têm aba própria.</p>`;
   bindHead(v);
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { contasState.filtro = b.dataset.f; viewContas(v); });
   v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { contasState.tipo = b.dataset.t; viewContas(v); });
@@ -59,9 +59,11 @@ export function formConta(c = {}) {
       <div class="field"><label>Descrição</label><input name="descricao" required value="${esc(c.descricao)}" placeholder="Ex.: Canva, aluguel da prensa, anúncio Instagram"></div>
       <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
         <div class="field"><label>Tipo de pagamento</label><select name="natureza">${opts(NATUREZAS, c.natureza || 'Compra')}</select></div>
-        <div class="field"><label>Valor (R$)</label><input name="valor" inputmode="decimal" required value="${fmtIn(c.valor != null ? Number(c.valor).toFixed(2) : '')}"></div>
-        <div class="field"><label>Vencimento</label><input name="vencimento" type="date" required value="${c.vencimento || hoje()}"></div>
+        <div class="field"><label>${editando ? 'Valor (R$)' : 'Valor total (R$)'}</label><input name="valor" inputmode="decimal" required value="${fmtIn(c.valor != null ? Number(c.valor).toFixed(2) : '')}"></div>
+        <div class="field"><label>${editando ? 'Vencimento' : 'Vencimento (1ª)'}</label><input name="vencimento" type="date" required value="${c.vencimento || hoje()}"></div>
       </div>
+      ${editando ? (c.parcelas ? `<p class="small mute" style="margin-top:-4px">Parcela ${c.parcela} de ${c.parcelas}.</p>` : '') : `<div class="field"><label>Parcelas</label><select name="parcelas">${PARCELAS.map(n => `<option value="${n}">${n === 1 ? 'À vista (1 conta)' : n + 'x · uma conta por mês'}</option>`).join('')}</select></div>
+      <div class="resumo small" id="prev-parc" style="display:none"></div>`}
       <div class="grid2">
         <div class="field"><label>Repetição</label><select name="recorrencia">${opts(RECORRENCIAS, c.recorrencia || 'Única')}</select></div>
         <div class="field"><label>Categoria no caixa</label><select name="categoria" id="cat"></select></div>
@@ -72,21 +74,49 @@ export function formConta(c = {}) {
         ${c.comprovante_url ? `<a class="small ouro" href="${esc(c.comprovante_url)}" target="_blank" rel="noopener">Abrir ↗</a>` : ''}</div>
       <div class="field"><label>Observações</label><textarea name="obs">${esc(c.obs)}</textarea></div>
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
+      ${editando && c.grupo_id ? '<button type="button" class="btn ghost block" id="del-grupo" style="margin-top:10px">Excluir esta e as próximas parcelas pendentes</button>' : ''}
       ${editando && c.status === 'Pendente' ? `<button type="button" class="btn ghost block" id="quitar" style="margin-top:10px">${c.tipo === 'pagar' ? 'Marcar como paga' : 'Marcar como recebida'} e lançar no caixa</button>` : ''}
     </form>`, (el) => {
     const setCats = () => { const arr = tipo === 'pagar' ? CAT_SAIDA : CAT_ENTRADA; $('#cat', el).innerHTML = opts(arr, arr.includes(c.categoria) ? c.categoria : (tipo === 'pagar' && c.natureza === 'Assinatura' ? 'Ferramentas / assinaturas' : arr[0])); };
     setCats();
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipo = b.dataset.t; el.querySelectorAll('[data-t]').forEach(z => z.classList.toggle('on', z === b)); setCats(); });
     $('#f', el).natureza.onchange = (e) => { if (tipo === 'pagar' && e.target.value === 'Assinatura') { $('#cat', el).value = 'Ferramentas / assinaturas'; if ($('#f', el).recorrencia.value === 'Única') $('#f', el).recorrencia.value = 'Mensal'; } };
-    $('#f', el).onsubmit = async (e) => {
+    const fm = $('#f', el), prevP = $('#prev-parc', el);
+    const prev = () => {
+      if (!prevP) return;
+      const n = +fm.parcelas.value, v = toNum(fm.valor.value) || 0;
+      prevP.style.display = n > 1 ? '' : 'none';
+      if (n > 1) { prevP.innerHTML = `${n} contas de ${brl(partesIguais(v, n)[0])}, de ${dataBR(fm.vencimento.value)} a ${dataBR(somarMeses(fm.vencimento.value, n - 1))}.`; fm.recorrencia.value = 'Única'; fm.recorrencia.disabled = true; }
+      else fm.recorrencia.disabled = false;
+    };
+    if (prevP) { fm.parcelas.onchange = prev; fm.valor.addEventListener('input', prev); fm.vencimento.addEventListener('change', prev); }
+    fm.onsubmit = async (e) => {
       e.preventDefault();
       const d = formData(e.target), valor = toNum(d.valor);
       if (!valor || valor <= 0) return toast('Valor inválido');
-      const reg = { tipo, descricao: d.descricao.trim(), natureza: d.natureza, valor, vencimento: d.vencimento, recorrencia: d.recorrencia,
+      const n = editando ? 1 : (parseInt(d.parcelas, 10) || 1);
+      const reg = { tipo, descricao: d.descricao.trim(), natureza: d.natureza, valor, vencimento: d.vencimento, recorrencia: d.recorrencia || 'Única',
         categoria: d.categoria, pessoa: d.pessoa.trim() || null, comprovante_url: d.comprovante_url.trim() || null, obs: d.obs.trim() || null };
-      const r = editando ? await sb.from('central_contas').update(reg).eq('id', c.id) : await sb.from('central_contas').insert(reg);
+      let r;
+      if (editando) r = await sb.from('central_contas').update(reg).eq('id', c.id);
+      else if (n === 1) r = await sb.from('central_contas').insert(reg);
+      else {
+        const grupo = crypto.randomUUID();
+        r = await sb.from('central_contas').insert(partesIguais(valor, n).map((v, i) => ({ ...reg, recorrencia: 'Única', valor: v,
+          descricao: `${reg.descricao} (${i + 1}/${n})`, vencimento: somarMeses(d.vencimento, i), grupo_id: grupo, parcela: i + 1, parcelas: n })));
+      }
       if (r.error) return erro(r.error);
-      closeSheet(); toast('Conta salva'); renderView();
+      closeSheet(); toast(n > 1 ? `${n} parcelas criadas` : 'Conta salva'); renderView();
+    };
+    const dg = $('#del-grupo', el);
+    if (dg) dg.onclick = async () => {
+      const { data: grupo, error: e1 } = await sb.from('central_contas').select('id,parcela,status').eq('grupo_id', c.grupo_id);
+      if (e1) return erro(e1);
+      const alvo = grupo.filter(x => x.status === 'Pendente' && x.parcela >= c.parcela);
+      if (!await confirmar(`Excluir ${alvo.length} parcela(s) pendente(s) de "${c.descricao.replace(/ \(\d+\/\d+\)$/, '')}"? As já pagas continuam. Isso não tem volta.`)) return;
+      const { error } = await sb.from('central_contas').delete().in('id', alvo.map(x => x.id));
+      if (error) return erro(error);
+      closeSheet(); toast('Parcelas excluídas'); renderView();
     };
     const del = $('#del', el);
     if (del) del.onclick = async () => {

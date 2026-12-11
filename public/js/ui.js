@@ -78,14 +78,14 @@ export function esqueleto(tab) {
   if (tab === 'estoque') return head + `<div style="display:flex;gap:10px;margin-bottom:18px">${ln('90px', 32, 0)}${ln('120px', 32, 0)}${ln('110px', 32, 0)}</div>` + cards;
   if (tab === 'inicio') return head + `<div class="kpis k3">${Array.from({ length: 3 }, () => `<div class="card">${ln('60%', 10)}${ln('70%', 30, 6)}${ln('45%', 10, 0)}</div>`).join('')}</div>` + tabela(4);
   if (tab === 'calculadora') return head + `<div class="cols">${tabela(4)}${tabela(4)}</div>`;
-  if (['caixa', 'contas', 'socios'].includes(tab)) return head + kpis(3) + tabela(8);
+  if (['caixa', 'contas', 'socios', 'assinaturas', 'calendario'].includes(tab)) return head + kpis(3) + tabela(8);
   if (tab === 'relatorios') return head + kpis(4) + tabela(8);
   return head + tabela(8);
 }
 
 export function pageHead(eyebrow, title, actions = '') {
   // dentro de Dinheiro o título já está no topo: aqui só a descrição curta e os botões
-  if (['caixa', 'contas', 'socios'].includes(state.tab)) return `<div class="pagehead sub"><div class="small mute">${esc(eyebrow)}</div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
+  if (['caixa', 'contas', 'socios', 'assinaturas', 'calendario'].includes(state.tab)) return `<div class="pagehead sub"><div class="small mute">${esc(eyebrow)}</div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
   return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
 }
 

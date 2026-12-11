@@ -5,10 +5,11 @@ import { logState } from './equipe.js';
 import { detalheItem, detalheModelo } from './estoque.js';
 import { formPedido } from './pedidos.js';
 import { relState } from './relatorios.js';
+import { calState } from './calendario.js';
 import { render, renderView } from './shell.js';
 import { closeSheet } from './ui.js';
 
-export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/dinheiro', contas: '/dinheiro/contas', socios: '/dinheiro/socios', calculadora: '/calculadora',
+export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/dinheiro', contas: '/dinheiro/contas', socios: '/dinheiro/socios', assinaturas: '/dinheiro/assinaturas', calendario: '/dinheiro/calendario', calculadora: '/calculadora',
   relatorios: '/relatorios', equipe: '/equipe', log: '/log', conta: '/conta', mais: '/mais' };
 
 export const TAB_DA_ROTA = { ...Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k])), '/caixa': 'caixa', '/contas': 'contas', '/socios': 'socios' };
@@ -24,6 +25,7 @@ export function lerRota() {
   if (q.get('filtro')) state.filtros.pedidos = q.get('filtro');
   if (q.get('mes') && state.tab === 'caixa') state.filtros.caixa = q.get('mes');
   if (q.get('mes') && state.tab === 'relatorios') relState.mes = q.get('mes');
+  if (state.tab === 'calendario') calState.mes = /^\d{4}-\d{2}$/.test(q.get('mes') || '') ? q.get('mes') : null;
   if (state.tab === 'contas') { if (q.get('filtro')) contasState.filtro = q.get('filtro'); if (q.get('tipo')) contasState.tipo = q.get('tipo'); }
   if (state.tab === 'log') { logState.user = q.get('quem') || ''; logState.tabela = q.get('tabela') || ''; }
   rotaState.abrir = q.get('abrir');
@@ -37,6 +39,7 @@ export function urlAtual() {
   if (t === 'pedidos' && state.filtros.pedidos !== 'Ativos') q.set('filtro', state.filtros.pedidos);
   if (t === 'caixa' && state.filtros.caixa !== mesAtual()) q.set('mes', state.filtros.caixa);
   if (t === 'relatorios' && relState.mes) q.set('mes', relState.mes);
+  if (t === 'calendario' && calState.mes) q.set('mes', calState.mes);
   if (t === 'contas') { if (contasState.filtro !== 'Pendentes') q.set('filtro', contasState.filtro); if (contasState.tipo !== 'Todas') q.set('tipo', contasState.tipo); }
   if (t === 'log') { if (logState.user) q.set('quem', logState.user); if (logState.tabela) q.set('tabela', logState.tabela); }
   if (rotaState.abrir) q.set('abrir', rotaState.abrir);

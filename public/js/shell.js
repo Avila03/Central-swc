@@ -3,6 +3,8 @@ import { viewCaixa } from './caixa.js';
 import { viewCalculadora } from './calculadora.js';
 import { viewContas } from './contas.js';
 import { viewSocios } from './socios.js';
+import { viewAssinaturas } from './assinaturas.js';
+import { viewCalendario } from './calendario.js';
 import { $, erro, esc, state } from './core.js';
 import { viewConta, viewEquipe, viewLog, viewMais } from './equipe.js';
 import { viewEstoque } from './estoque.js';
@@ -13,7 +15,7 @@ import { gravarRota, irPara, reabrirDaRota, rotaState } from './rotas.js';
 import { ICON, LET, esqueleto } from './ui.js';
 
 // menu enxuto: 5 entradas; Dinheiro agrupa caixa/contas/sócios e Mais agrupa o resto
-export const DINHEIRO = [['caixa', 'Lançamentos'], ['contas', 'Contas'], ['socios', 'Entre sócios']];
+export const DINHEIRO = [['caixa', 'Lançamentos'], ['contas', 'Contas'], ['assinaturas', 'Assinaturas'], ['socios', 'Entre sócios'], ['calendario', 'Calendário']];
 export const GRUPO_MAIS = ['mais', 'relatorios', 'calculadora', 'equipe', 'log', 'conta'];
 export const TABS = () => [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['dinheiro', 'Dinheiro'], ['mais', 'Mais']];
 const grupoDe = (tab) => DINHEIRO.some(([k]) => k === tab) ? 'dinheiro' : GRUPO_MAIS.includes(tab) ? 'mais' : tab;
@@ -50,14 +52,15 @@ export function render() {
 
 export async function renderView() {
   const v = $('#view');
-  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, socios: viewSocios, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
+  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, socios: viewSocios, assinaturas: viewAssinaturas, calendario: viewCalendario, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais };
   try {
     let alvo = v;
     if (grupoDe(state.tab) === 'dinheiro') {
       // Dinheiro: um título e abas; cada aba desenha só o conteúdo dela
-      if (!$('#sub-dinheiro')) v.innerHTML = `<div class="pagehead"><div><div class="eyebrow">Caixa, contas e acertos</div><h1>Dinheiro</h1></div></div>
+      if (!$('#sub-dinheiro')) v.innerHTML = `<div class="pagehead"><div><div class="eyebrow">Caixa, contas, assinaturas e acertos</div><h1>Dinheiro</h1></div></div>
         <div class="abas" id="abas-dinheiro">${DINHEIRO.map(([k, l]) => `<button class="aba" data-sub="${k}">${l}</button>`).join('')}</div><div id="sub-dinheiro"></div>`;
       v.querySelectorAll('[data-sub]').forEach(b => { b.classList.toggle('on', b.dataset.sub === state.tab); b.onclick = () => { if (b.dataset.sub !== state.tab) irPara(b.dataset.sub, true); }; });
+      const abaOn = v.querySelector('[data-sub].on'); if (abaOn) abaOn.scrollIntoView({ block: 'nearest', inline: 'center' });
       alvo = $('#sub-dinheiro');
     }
     await (views[state.tab] || viewInicio)(alvo);

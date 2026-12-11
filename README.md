@@ -29,5 +29,19 @@ login, copia todas as tabelas `central_*` e cria a conta local com a mesma senha
 Outras pessoas da equipe entram por "Esqueci a senha". Para repetir a importação (apaga os dados atuais do painel):
 `POST /api/admin/reimportar` com `{ "senha": "..." }`, só para o dono.
 
+## Dinheiro
+- **Gastei** (Início → Registrar, ou Dinheiro → Lançamentos → + Gasto) é o único formulário de gasto: quem pagou (caixa ou bolso de um sócio),
+  à vista ou parcelado. Caixa parcelado vira contas a pagar (`grupo_id`, `parcela/parcelas`); bolso parcelado vira cobranças mensais por sócio.
+- **Entre sócios**: cobranças com vencimento e parcela; só quem recebe confirma e parcela (`central_parcelar_cobranca`); dívida avulsa
+  (`central_nova_divida`, sem compra) não conta como aporte.
+- **Assinaturas** (`central_assinaturas`): "Cobrou" (`central_cobrar_assinatura`) lança no caixa ou, no cartão de um sócio, vira compra do bolso
+  dividida pela participação; depois passa para a próxima data.
+- **Calendário**: contas, parcelas, assinaturas e cobranças do mês.
+- Colunas novas são criadas sozinhas na partida (`ajustarColunas` em `lib/migrar.js`).
+
+## Testes
+`npm test` roda as regras com um banco em memória (`test/memdb.js`). `node test/dev-server.js` abre o painel em
+http://localhost:8787 com dados de exemplo, sem MySQL.
+
 ## Tempo real
 O painel consulta `/api/rev` a cada 5 s; qualquer alteração no banco aumenta esse número e as telas se atualizam.

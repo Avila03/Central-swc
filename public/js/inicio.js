@@ -4,14 +4,15 @@ import { $, brl, dataBR, esc, hoje, mesAtual, num, sb, state } from './core.js';
 import { ehBaixo, formMovimento } from './estoque.js';
 import { carregarAvisos, formPedido, totalPedido } from './pedidos.js';
 import { irPara } from './rotas.js';
-import { formRateio } from './socios.js';
+import { formGasto } from './gasto.js';
+import { cobrarAssinatura, formAssinatura, ocorrencias } from './assinaturas.js';
 import { bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
 
 const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
 export async function viewInicio(v) {
   const mes = mesAtual(), ini = mes + '-01', h = hoje(), em7 = dia(7), em30 = dia(30);
-  const [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, avisos] = await Promise.all([
+  const [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, assR, avisos] = await Promise.all([
     sb.rpc('central_saldo'),
     sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
     sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em30).order('vencimento'),
@@ -20,15 +21,18 @@ export async function viewInicio(v) {
     sb.from('central_socios').select('*'),
     sb.from('central_cobrancas').select('*').neq('status', 'Confirmada'),
     sb.from('central_orcamentos').select('*'),
+    sb.from('central_assinaturas').select('*').eq('status', 'Ativa').lte('proxima', em30),
     carregarAvisos(),
   ]);
-  for (const r of [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR]) if (r.error) throw r.error;
+  for (const r of [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, assR]) if (r.error) throw r.error;
 
   const saldo = Number(saldoR.data) || 0;
   const ent = cxMes.data.filter(l => l.tipo === 'entrada').reduce((s, l) => s + Number(l.valor), 0);
   const sai = cxMes.data.filter(l => l.tipo === 'saida').reduce((s, l) => s + Number(l.valor), 0);
   const contas = contasR.data, peds = pedsR.data;
-  const aPagar = contas.filter(c => c.tipo === 'pagar').reduce((s, c) => s + Number(c.valor), 0);
+  // assinaturas pagas pelo caixa entram na previsão dos próximos 30 dias
+  const assCaixa30 = assR.data.filter(a => !a.pago_por).reduce((s, a) => s + ocorrencias(a, '0000-01-01', em30).length * Number(a.valor), 0);
+  const aPagar = contas.filter(c => c.tipo === 'pagar').reduce((s, c) => s + Number(c.valor), 0) + assCaixa30;
   const aReceber = contas.filter(c => c.tipo === 'receber').reduce((s, c) => s + Number(c.valor), 0);
   const nomeMes = new Date().toLocaleDateString('pt-BR', { month: 'long', timeZone: 'America/Sao_Paulo' });
   const hr = +new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' });
@@ -40,12 +44,16 @@ export async function viewInicio(v) {
   const eu = socR.data.find(s => s.user_id === state.user.id);
   contas.filter(c => c.vencimento < h).forEach(c => tarefas.push({ tom: 'erro', tipo: 'Conta vencida', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `venceu em ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
   avisos.forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Pedido do site', txt: `${a.cliente_nome || 'Cliente'} · ${brl(a.total)}`, sub: a.itens || '', acao: 'Decidir', fn: () => irPara('pedidos') }));
+  // parcelas futuras entre sócios só aparecem quando faltar uma semana
+  const cobAgora = cobR.data.filter(c => c.status === 'Paga' || !c.vencimento || c.vencimento <= em7);
+  assR.data.filter(a => a.proxima <= h).forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Assinatura', txt: `${a.nome} · ${brl(a.valor)}`, sub: a.proxima === h ? 'cobra hoje: confirme quando cair' : `era pra cobrar em ${dataBR(a.proxima)}`, acao: 'Cobrou', fn: () => cobrarAssinatura(a, socR.data) }));
   if (eu) {
     cobR.data.filter(c => c.credor === eu.id && c.status === 'Paga').forEach(c => tarefas.push({ tom: 'ouro', tipo: 'Confirmar pagamento', txt: `${nomeSocio[c.devedor]} diz que pagou ${brl(c.valor)}`, sub: 'confirme quando ver o dinheiro na conta', acao: 'Ver', fn: () => irPara('socios') }));
-    cobR.data.filter(c => c.devedor === eu.id && c.status === 'Pendente').forEach(c => tarefas.push({ tom: '', tipo: 'Você deve', txt: `${brl(c.valor)} pra ${nomeSocio[c.credor]}`, sub: 'pague e marque "Paguei"', acao: 'Ver', fn: () => irPara('socios') }));
+    cobAgora.filter(c => c.devedor === eu.id && c.status === 'Pendente').forEach(c => tarefas.push({ tom: c.vencimento && c.vencimento < h ? 'erro' : '', tipo: 'Você deve', txt: `${brl(c.valor)} pra ${nomeSocio[c.credor]}${c.parcelas ? ` · parcela ${c.parcela}/${c.parcelas}` : ''}`, sub: c.vencimento ? `vence ${dataBR(c.vencimento)} · pague e marque "Paguei"` : 'pague e marque "Paguei"', acao: 'Ver', fn: () => irPara('socios') }));
   }
-  const pendentesOutros = cobR.data.filter(c => !eu || (c.credor !== eu.id && c.devedor !== eu.id) || (c.credor === eu.id && c.status === 'Pendente'));
+  const pendentesOutros = cobAgora.filter(c => !eu || (c.credor !== eu.id && c.devedor !== eu.id) || (c.credor === eu.id && c.status === 'Pendente'));
   if (pendentesOutros.length) tarefas.push({ tom: '', tipo: 'Acertos entre sócios', txt: `${pendentesOutros.length} cobrança(s) em aberto`, sub: brl(pendentesOutros.reduce((s, c) => s + Number(c.valor), 0)), acao: 'Ver', fn: () => irPara('socios') });
+  assR.data.filter(a => a.proxima > h && a.proxima <= em7).forEach(a => tarefas.push({ tom: '', tipo: 'Assinatura da semana', txt: `${a.nome} · ${brl(a.valor)}`, sub: `cobra ${dataBR(a.proxima)}${a.pago_por ? ' no cartão de ' + (nomeSocio[a.pago_por] || 'sócio') : ''}`, acao: 'Ver', fn: () => irPara('assinaturas') }));
   contas.filter(c => c.vencimento >= h && c.vencimento <= em7).forEach(c => tarefas.push({ tom: '', tipo: c.tipo === 'pagar' ? 'Conta da semana' : 'A receber na semana', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `vence ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
   peds.filter(p => p.atendimento === 'A definir' && p.origem === 'site').forEach(p => tarefas.push({ tom: '', tipo: 'Atendimento a definir', txt: `Pedido #${p.numero} · ${p.cliente_nome || 'Sem nome'}`, sub: 'Gubo ou estoque próprio?', acao: 'Abrir', fn: () => formPedido(p.id) }));
   const gastos = {}; cxMes.data.filter(l => l.tipo === 'saida').forEach(l => gastos[l.categoria] = (gastos[l.categoria] || 0) + Number(l.valor));
@@ -83,22 +91,22 @@ export async function viewInicio(v) {
 export function abrirRegistrar() {
   const ops = [
     ['venda', 'Vendi', 'Pedido de cliente (site, Instagram, feira…)'],
-    ['gasto', 'Gastei', 'Saiu dinheiro do caixa da marca'],
-    ['bolso', 'Paguei do meu bolso', 'Compra da marca paga por um sócio'],
+    ['gasto', 'Gastei', 'Do caixa ou do bolso, à vista ou parcelado'],
     ['entrada', 'Entrou dinheiro', 'Aporte, recebimento ou outra entrada'],
     ['estoque', 'Chegou estoque', 'Lote da Gubo, compra de material'],
-    ['conta', 'Conta a pagar', 'Assinatura, aluguel, boleto futuro'],
+    ['conta', 'Conta a pagar', 'Boleto ou valor futuro'],
+    ['assinatura', 'Nova assinatura', 'Serviço que cobra todo mês ou ano'],
   ];
   openSheet(`${sheetHead('O que aconteceu?', 'Registrar')}
     <div class="reg-grid">${ops.map(([k, t, d]) => `<button class="reg" data-reg="${k}"><b>${t}</b><span>${d}</span></button>`).join('')}</div>`, (el) => {
     el.querySelectorAll('[data-reg]').forEach(b => b.onclick = async () => {
       const k = b.dataset.reg;
       if (k === 'venda') formPedido();
-      else if (k === 'gasto') formCaixa({ tipo: 'saida', data: hoje() });
+      else if (k === 'gasto') formGasto();
       else if (k === 'entrada') formCaixa({ tipo: 'entrada', data: hoje() });
       else if (k === 'estoque') formMovimento(null, 'entrada');
       else if (k === 'conta') formConta({ tipo: 'pagar' });
-      else if (k === 'bolso') { const { data } = await sb.from('central_socios').select('*').order('participacao', { ascending: false }).order('nome'); formRateio(data || []); }
+      else if (k === 'assinatura') { const { data } = await sb.from('central_socios').select('id,nome,participacao,user_id').order('participacao', { ascending: false }); formAssinatura(null, data || []); }
     });
   });
 }

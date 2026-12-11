@@ -114,7 +114,7 @@ export async function viewLog(v) {
   });
 }
 
-export const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite' };
+export const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite', contas: 'Conta', socios: 'Sócio', rateios: 'Compra dividida', cobrancas: 'Cobrança entre sócios', assinaturas: 'Assinatura', orcamentos: 'Orçamento', metas: 'Meta', avisos_site: 'Aviso do site' };
 
 export const IGNORAR = ['id', 'criado_em', 'atualizado_em', 'item_id', 'pedido_id', 'mov_id', 'user_id'];
 
@@ -125,5 +125,8 @@ export function resumoReg(tabela, r) {
   if (tabela === 'mov_estoque') return `${r.tipo === 'entrada' ? '+' : '−'}${num(r.quantidade)} · ${r.motivo || ''}`;
   if (tabela === 'pedido_itens') return `${num(r.quantidade)}× ${r.descricao}`;
   if (tabela === 'caixa') return `${r.tipo === 'entrada' ? '+' : '−'}${brl(r.valor)} · ${r.descricao || r.categoria}`;
-  return r.nome || r.email || '';
+  if (tabela === 'assinaturas') return `${r.nome} · ${brl(r.valor)} · ${r.ciclo}`;
+  if (tabela === 'contas' || tabela === 'rateios') return `${r.descricao} · ${brl(r.valor ?? r.valor_total)}`;
+  if (tabela === 'cobrancas') return `${brl(r.valor)}${r.parcelas ? ` · parcela ${r.parcela}/${r.parcelas}` : ''} · ${r.status}`;
+  return r.nome || r.email || r.descricao || '';
 }

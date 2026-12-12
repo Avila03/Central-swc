@@ -2,7 +2,7 @@ import { formCaixa } from './caixa.js';
 import { formConta, quitarConta } from './contas.js';
 import { $, brl, dataBR, esc, hoje, mesAtual, num, sb, state } from './core.js';
 import { ehBaixo, formMovimento } from './estoque.js';
-import { carregarAvisos, formPedido, totalPedido } from './pedidos.js';
+import { avisoPago, carregarAvisos, formPedido, totalPedido } from './pedidos.js';
 import { irPara } from './rotas.js';
 import { formGasto } from './gasto.js';
 import { cobrarAssinatura, formAssinatura, ocorrencias } from './assinaturas.js';
@@ -43,7 +43,7 @@ export async function viewInicio(v) {
   const nomeSocio = Object.fromEntries(socR.data.map(s => [s.id, s.nome]));
   const eu = socR.data.find(s => s.user_id === state.user.id);
   contas.filter(c => c.vencimento < h).forEach(c => tarefas.push({ tom: 'erro', tipo: 'Conta vencida', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `venceu em ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
-  avisos.forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Pedido do site', txt: `${a.cliente_nome || 'Cliente'} · ${brl(a.total)}`, sub: a.itens || '', acao: 'Decidir', fn: () => irPara('pedidos') }));
+  avisos.filter(avisoPago).forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Pedido do site', txt: `${a.cliente_nome || 'Cliente'} · ${brl(a.total)}`, sub: a.itens || '', acao: 'Decidir', fn: () => irPara('pedidos') }));
   // parcelas futuras entre sócios só aparecem quando faltar uma semana
   const cobAgora = cobR.data.filter(c => c.status === 'Paga' || !c.vencimento || c.vencimento <= em7);
   assR.data.filter(a => a.proxima <= h).forEach(a => tarefas.push({ tom: 'ouro', tipo: 'Assinatura', txt: `${a.nome} · ${brl(a.valor)}`, sub: a.proxima === h ? 'cobra hoje: confirme quando cair' : `era pra cobrar em ${dataBR(a.proxima)}`, acao: 'Cobrou', fn: () => cobrarAssinatura(a, socR.data) }));

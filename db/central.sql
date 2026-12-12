@@ -199,10 +199,16 @@ CREATE TABLE IF NOT EXISTS central_avisos_site (
   site_ref VARCHAR(40) NULL,
   cliente_nome VARCHAR(200) NULL,
   cliente_contato VARCHAR(255) NULL,
+  cliente_email VARCHAR(255) NULL,
+  cliente_cpf VARCHAR(20) NULL,
+  endereco VARCHAR(500) NULL,
   itens TEXT NULL,
+  frete DECIMAL(12,2) NULL,
   total DECIMAL(12,2) NULL,
+  situacao VARCHAR(30) NOT NULL DEFAULT 'Pago',
   pago_em DATETIME(3) NULL,
   criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  atualizado_em DATETIME(3) NULL,
   UNIQUE KEY central_avisos_site_site_order_id_key (site_order_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

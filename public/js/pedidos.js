@@ -5,11 +5,14 @@ import { renderView } from './shell.js';
 import { bindBusca, bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
 export async function carregarAvisos() {
-  const { data, error } = await sb.from('central_avisos_site').select('*').order('pago_em');
+  const { data, error } = await sb.from('central_avisos_site').select('*').order('criado_em', { ascending: false });
   if (error) throw error;
-  atualizarBadge(data.length);
+  atualizarBadge(data.filter(avisoPago).length);
   return data;
 }
+// aviso antigo (sem situação) era sempre de pedido pago
+export const avisoPago = a => !a.situacao || a.situacao === 'Pago';
+const pillAviso = s => `<span class="pill ${s === 'Pago' ? 'ok' : s === 'Aguardando pagamento' ? 'ouro' : 'erro'}">${esc(s)}</span>`;
 
 export function atualizarBadge(n) {
   document.querySelectorAll('[data-tab=pedidos]').forEach(b => {
@@ -21,12 +24,16 @@ export function atualizarBadge(n) {
 }
 
 export const blocoAvisos = (avisos) => !avisos.length ? '' : `
-  <div class="box avisos"><div class="box-head"><h2>Pedidos do site aguardando você <span class="badge">${avisos.length}</span></h2><span class="small mute">Nada foi registrado ainda. Você decide o que fazer.</span></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pago em</th><th>Pedido</th><th>Cliente</th><th class="hide-m">Peças</th><th class="r">Total</th><th></th></tr></thead><tbody>
-    ${avisos.map(a => `<tr style="cursor:default"><td class="num">${a.pago_em ? dataHoraBR(a.pago_em) : '—'}</td><td class="ouro num">${esc(a.site_ref || '—')}</td>
-      <td><div class="t">${esc(a.cliente_nome || '—')}</div><div class="s">${esc(a.cliente_contato || '')}</div></td>
-      <td class="hide-m s" style="max-width:320px">${esc(a.itens || '')}</td><td class="r num">${brl(a.total)}</td>
-      <td class="r" style="white-space:nowrap"><button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button> <button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></td></tr>`).join('')}
+  <div class="box avisos"><div class="box-head"><h2>Pedidos do site <span class="badge">${avisos.filter(avisoPago).length}</span></h2><span class="small mute">Nada foi registrado ainda. Pedido pago você registra; os outros são só para acompanhar.</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quando</th><th>Pedido</th><th>Cliente</th><th class="hide-m">Entrega</th><th class="hide-m">Peças</th><th class="r">Total</th><th></th></tr></thead><tbody>
+    ${avisos.map(a => {
+      const s = a.situacao || 'Pago', quando = s === 'Pago' && a.pago_em ? a.pago_em : (a.atualizado_em || a.criado_em);
+      return `<tr style="cursor:default"><td class="num"><div class="t">${quando ? dataHoraBR(quando) : '—'}</div><div class="s">${pillAviso(s)}</div></td><td class="ouro num">${esc(a.site_ref || '—')}</td>
+      <td><div class="t">${esc(a.cliente_nome || '—')}</div><div class="s">${esc(a.cliente_contato || '')}</div><div class="s">${esc(a.cliente_email || '')}</div>${a.cliente_cpf ? `<div class="s">CPF ${esc(a.cliente_cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))}</div>` : ''}</td>
+      <td class="hide-m s" style="min-width:220px;max-width:300px">${esc(a.endereco || '—')}${a.frete != null ? `<div>Frete ${brl(a.frete)}</div>` : ''}</td>
+      <td class="hide-m s" style="max-width:260px">${esc(a.itens || '')}</td><td class="r num">${brl(a.total)}</td>
+      <td class="r" style="white-space:nowrap">${avisoPago(a) ? `<button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button> ` : ''}<button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></td></tr>`;
+    }).join('')}
     </tbody></table></div></div>`;
 
 export function bindAvisos(v, avisos) {

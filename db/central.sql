@@ -345,3 +345,23 @@ CREATE TABLE IF NOT EXISTS central_revisao (
   rev BIGINT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO central_revisao (id, rev) VALUES (1, 0);
+
+-- Cupons de desconto da loja. A loja (site) lê esta tabela no checkout; o uso fica em swc_order_coupons (tabela da loja).
+CREATE TABLE IF NOT EXISTS central_cupons (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  codigo VARCHAR(30) NOT NULL,
+  tipo VARCHAR(12) NOT NULL,
+  valor DECIMAL(12,2) NULL,
+  dono VARCHAR(120) NULL,
+  dono_contato VARCHAR(160) NULL,
+  comissao_tipo VARCHAR(12) NOT NULL DEFAULT 'nenhuma',
+  comissao_valor DECIMAL(12,2) NULL,
+  um_por_cliente TINYINT(1) NOT NULL DEFAULT 1,
+  ativo TINYINT(1) NOT NULL DEFAULT 1,
+  obs TEXT NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  atualizado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY central_cupons_codigo_key (codigo),
+  CONSTRAINT central_cupons_tipo_chk CHECK (tipo IN ('percentual','valor','frete')),
+  CONSTRAINT central_cupons_comissao_chk CHECK (comissao_tipo IN ('nenhuma','percentual','valor'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

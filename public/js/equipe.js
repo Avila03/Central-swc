@@ -11,6 +11,7 @@ export async function viewMais(v) {
   const link = (href, icone, t, d) => `<a class="mais-card" href="${href}" target="_blank" rel="noopener">${ICON[icone] || ''}<b>${t} ↗</b><span>${d}</span></a>`;
   v.innerHTML = `${pageHead('Ferramentas e configurações', 'Mais')}
     <div class="mais-grid">
+      ${item('cupons', 'cupons', 'Cupons', 'Descontos do site, usos e comissões')}
       ${item('relatorios', 'relatorios', 'Relatórios', 'Fechamento do mês, gráficos, metas e orçamento')}
       ${item('calculadora', 'calculadora', 'Calculadora', 'Preço de venda, taxas e margem')}
       ${item('equipe', 'equipe', 'Equipe', dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso')}
@@ -114,7 +115,7 @@ export async function viewLog(v) {
   });
 }
 
-export const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite', contas: 'Conta', socios: 'Sócio', rateios: 'Compra dividida', cobrancas: 'Cobrança entre sócios', assinaturas: 'Assinatura', orcamentos: 'Orçamento', metas: 'Meta', avisos_site: 'Aviso do site' };
+export const NOMES_TABELA = { itens: 'Item de estoque', pedidos: 'Pedido', mov_estoque: 'Movimentação', pedido_itens: 'Peça de pedido', caixa: 'Caixa', membros: 'Equipe', convites: 'Convite', contas: 'Conta', socios: 'Sócio', rateios: 'Compra dividida', cobrancas: 'Cobrança entre sócios', assinaturas: 'Assinatura', orcamentos: 'Orçamento', metas: 'Meta', avisos_site: 'Aviso do site', cupons: 'Cupom' };
 
 export const IGNORAR = ['id', 'criado_em', 'atualizado_em', 'item_id', 'pedido_id', 'mov_id', 'user_id'];
 

@@ -5,10 +5,11 @@ import { formConta } from './contas.js';
 import { $, brl, dataBR, erro, esc, sb } from './core.js';
 import { detalheItem } from './estoque.js';
 import { formPedido } from './pedidos.js';
+import { detalheCupom } from './cupons.js';
 import { irPara } from './rotas.js';
 import { ICON, closeSheet, openSheet } from './ui.js';
 
-const GRUPOS = { pedido: 'Pedidos', item: 'Estoque', conta: 'Contas', caixa: 'Lançamentos', assinatura: 'Assinaturas', rateio: 'Entre sócios', cobranca: 'Entre sócios' };
+const GRUPOS = { cupom: 'Cupons', pedido: 'Pedidos', item: 'Estoque', conta: 'Contas', caixa: 'Lançamentos', assinatura: 'Assinaturas', rateio: 'Entre sócios', cobranca: 'Entre sócios' };
 let ultimo = '';
 
 const linhaDe = async (t, id) => { const { data, error } = await sb.from(t).select('*').eq('id', id).single(); if (error) { erro(error); return null; } return data; };
@@ -22,12 +23,13 @@ const ABRIR = {
     const { data: socios } = await sb.from('central_socios').select('id,nome,participacao,user_id').order('participacao', { ascending: false });
     formAssinatura(a, socios || []);
   },
+  cupom: (id) => detalheCupom({ id }),
   rateio: () => { closeSheet(); irPara('socios', true); },
   cobranca: () => { closeSheet(); irPara('socios', true); },
 };
 
 export function abrirBusca() {
-  openSheet(`<div class="busca-topo"><input id="q" class="search" type="search" placeholder="Buscar pedido, cliente, peça, SKU, conta, valor…" value="${esc(ultimo)}" autocomplete="off" enterkeyhint="search">
+  openSheet(`<div class="busca-topo"><input id="q" class="search" type="search" placeholder="Buscar pedido, cliente, peça, SKU, cupom, conta, valor…" value="${esc(ultimo)}" autocomplete="off" enterkeyhint="search">
       <button class="iconbtn" data-close aria-label="Fechar">×</button></div>
     <div id="res" class="busca-res"></div>`, (el) => {
     const q = $('#q', el), res = $('#res', el);

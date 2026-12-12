@@ -10,7 +10,7 @@ import { render, renderView } from './shell.js';
 import { closeSheet } from './ui.js';
 
 export const ROTAS = { inicio: '/', pedidos: '/pedidos', estoque: '/estoque', caixa: '/dinheiro', contas: '/dinheiro/contas', socios: '/dinheiro/socios', assinaturas: '/dinheiro/assinaturas', calendario: '/dinheiro/calendario', calculadora: '/calculadora',
-  relatorios: '/relatorios', cupons: '/cupons', equipe: '/equipe', log: '/log', conta: '/conta', mais: '/mais' };
+  relatorios: '/relatorios', cupons: '/cupons', equipe: '/equipe', log: '/log', conta: '/conta' };
 
 export const TAB_DA_ROTA = { ...Object.fromEntries(Object.entries(ROTAS).map(([k, v]) => [v, k])), '/caixa': 'caixa', '/contas': 'contas', '/socios': 'socios' };
 

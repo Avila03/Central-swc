@@ -47,6 +47,12 @@ Outras pessoas da equipe entram por "Esqueci a senha". Para repetir a importaç�
 - **Fechamento do mês** (Relatórios → Fechar mês): confere pendências, grava `central_fechamentos` e baixa o PDF.
 - **Busca geral** (`central_buscar`): pedidos, estoque, contas, caixa, assinaturas e acertos; aceita #número e valor.
 
+## Cupons e comissões
+- Cupom é só do site (cadastro em Cupons; a loja lê `central_cupons` e grava o uso em `swc_order_coupons`).
+- Comissão nasce no pedido pago (peças depois do desconto, sem frete). **Pagar comissão** (`central_pagar_comissao`) gera a saída
+  no caixa e grava em `central_comissoes` os pedidos quitados; pedido reembolsado depois de pago volta como crédito.
+- O cupom aparece no aviso do site e no pedido registrado (`central_pedidos.cupom`).
+
 ## Testes
 `npm test` roda as regras com um banco em memória (`test/memdb.js`). `node test/dev-server.js` abre o painel em
 http://localhost:8787 com dados de exemplo, sem MySQL.

@@ -8,6 +8,7 @@ import { formGasto } from './gasto.js';
 import { cobrarAssinatura, formAssinatura, ocorrencias } from './assinaturas.js';
 import { bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
 import { nomeDoMes } from './fechamento.js';
+import { carregarCupons, detalheCupom, resumo as resumoCupom } from './cupons.js';
 import { relState } from './relatorios.js';
 
 const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -42,6 +43,11 @@ export async function viewInicio(v) {
 
   // ---- o que precisa de ação, do mais urgente pro menos
   const tarefas = [];
+  // comissões de cupom liberadas (pedido pago e ainda não pago ao dono)
+  try {
+    const cp = await carregarCupons();
+    cp.cupons.forEach(c => { const r = resumoCupom(c, cp.usos, cp.pagamentos); if (r.aPagar > 0) tarefas.push({ tom: 'ouro', tipo: 'Comissão de cupom', txt: `${c.codigo}${c.dono ? ' · ' + c.dono : ''} · ${brl(r.aPagar)}`, sub: `${r.abertos.length} pedido(s) pago(s) com o cupom`, acao: 'Pagar', fn: () => detalheCupom(c) }); });
+  } catch { /* sem cupons ainda */ }
   // nos primeiros dias do mês, lembra de fechar o anterior
   if (Number(h.slice(8)) <= 10) {
     const ant = new Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);

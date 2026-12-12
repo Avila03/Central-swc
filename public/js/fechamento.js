@@ -4,6 +4,7 @@ import { formCaixa } from './caixa.js';
 import { formConta } from './contas.js';
 import { brl, dataBR, dataHoraBR, erro, esc, sb, state, toast } from './core.js';
 import { formPedido } from './pedidos.js';
+import { carregarCupons, detalheCupom, resumo as resumoCupom } from './cupons.js';
 import { irPara } from './rotas.js';
 import { closeSheet, confirmar, openSheet, sheetHead } from './ui.js';
 
@@ -23,6 +24,8 @@ export async function checarMes(mes) {
     sb.from('central_avisos_site').select('id,situacao'),
   ]);
   for (const r of [semComp, contas, cobs, ass, peds, socs, avisos]) if (r.error) throw r.error;
+  let comissoes = [];
+  try { const cp = await carregarCupons(); comissoes = cp.cupons.map(c => ({ c, r: resumoCupom(c, cp.usos, cp.pagamentos) })).filter(x => x.r.aPagar > 0); } catch { /* sem cupons */ }
   const nome = Object.fromEntries(socs.data.map(s => [s.id, s.nome]));
   const totalPed = (p) => (p.central_pedido_itens || []).reduce((s, x) => s + Number(x.quantidade) * Number(x.preco_unit), 0) + Number(p.frete || 0) - Number(p.desconto || 0);
   return [
@@ -38,6 +41,8 @@ export async function checarMes(mes) {
       itens: peds.data.filter(p => p.status !== 'Aberto' && !(p.central_caixa || []).length && p.data >= ini).map(p => ({ txt: `#${p.numero} · ${p.cliente_nome || p.canal}`, v: brl(totalPed(p)), fn: () => formPedido(p.id) })) },
     { k: 'peds', t: 'Pedidos ainda em andamento', d: 'Abertos, pagos, em produção ou enviados.',
       itens: peds.data.filter(p => p.status !== 'Entregue').map(p => ({ txt: `#${p.numero} · ${p.status} · ${p.cliente_nome || p.canal}`, v: brl(totalPed(p)), fn: () => formPedido(p.id) })) },
+    { k: 'comissao', t: 'Comissões de cupom a pagar', d: 'Pedidos pagos com cupom cuja comissão ainda não foi paga ao dono.',
+      itens: comissoes.map(({ c, r }) => ({ txt: `${c.codigo}${c.dono ? ' · ' + c.dono : ''} · ${r.abertos.length} pedido(s)`, v: brl(r.aPagar), fn: () => detalheCupom(c) })) },
     { k: 'avisos', t: 'Avisos do site sem decisão', d: 'Pedidos do site esperando você em Pedidos.',
       itens: avisos.data.map(a => ({ txt: `Aviso · ${a.situacao || 'Pago'}`, v: '', fn: () => { closeSheet(); irPara('pedidos', true); } })) },
   ];

@@ -43,7 +43,7 @@ export const STATUS = ['Aberto', 'Pago', 'Em produção', 'Enviado', 'Entregue',
 
 export const CAT_ENTRADA = ['Venda', 'Aporte de sócio', 'Aporte de investidor', 'Outro'];
 
-export const CAT_SAIDA = ['Produção', 'Matéria-prima', 'Frete', 'Embalagem', 'Anúncios', 'Ferramentas / assinaturas', 'Taxas', 'Eventos', 'Retirada de lucro', 'Outro'];
+export const CAT_SAIDA = ['Produção', 'Matéria-prima', 'Frete', 'Embalagem', 'Anúncios', 'Comissão / divulgação', 'Ferramentas / assinaturas', 'Taxas', 'Eventos', 'Retirada de lucro', 'Outro'];
 
 export const FORMAS = ['Pix', 'Cartão', 'Dinheiro', 'Mercado Pago', 'Transferência', 'Outro'];
 

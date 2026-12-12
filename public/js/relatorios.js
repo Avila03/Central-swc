@@ -6,6 +6,7 @@ import { resumoColecoes } from './caixa.js';
 import { totalPedido } from './pedidos.js';
 import { bindHead, pageHead } from './ui.js';
 import { formFechamento } from './fechamento.js';
+import { carregarCupons, resumo as resumoCupom } from './cupons.js';
 
 export const relState = { mes: null };
 
@@ -31,6 +32,15 @@ export async function viewRelatorios(v) {
   const fechado = (fechR.data || [])[0] || null;
   for (const r of [cxR, peds, itens, contas, orcR, metasR, saldoR, serieR, fechR]) if (r.error) throw r.error;
   const cxAll = { data: cxR.data };
+  // cupons do site no mês
+  let cupM = null;
+  try {
+    const cp = await carregarCupons();
+    const rs = cp.cupons.map(c => ({ c, r: resumoCupom(c, cp.usos, cp.pagamentos, mes) })).filter(x => x.r.meus.length);
+    const pagoMes = cp.pagamentos.filter(p => String(p.data).startsWith(mes)).reduce((s, p) => s + Number(p.valor), 0);
+    if (rs.length || pagoMes) cupM = { rs, pagoMes, usos: rs.reduce((s, x) => s + x.r.pagos.length, 0), vendido: rs.reduce((s, x) => s + x.r.vendido, 0),
+      desc: rs.reduce((s, x) => s + x.r.descontos, 0), gerada: rs.reduce((s, x) => s + x.r.gerada, 0) };
+  } catch { /* sem cupons */ }
   const cx = cxR.data;
   const ent = cx.filter(l => l.tipo === 'entrada'), sai = cx.filter(l => l.tipo === 'saida');
   const tE = ent.reduce((s, l) => s + Number(l.valor), 0), tS = sai.reduce((s, l) => s + Number(l.valor), 0);
@@ -93,6 +103,9 @@ export async function viewRelatorios(v) {
       <section class="box"><div class="box-head"><h2>Vendas</h2><span class="small mute">${pmValidos.length} pedido(s) · ${num(pecas)} peça(s) · ${brl(pmValidos.reduce((s, p) => s + totalPedido(p), 0))}${porCanal.length ? ' · ' + porCanal.map(([c, val]) => `${esc(c)} ${brl(val)}`).join(' · ') : ''}${comCusto.length ? ` · custo das peças ${brl(custoV)} · sobra ${brl(vendaComCusto - custoV)}${comCusto.length < linhasV.length ? ` (só peças com custo)` : ''}` : ''}</span></div>
         ${pm.length ? `<table class="tbl"><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Canal</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>
         ${pm.map(p => `<tr style="cursor:default"><td class="num">#${p.numero}</td><td class="num">${dataBR(p.data)}</td><td>${esc(p.cliente_nome || '—')}</td><td>${esc(p.canal)}</td><td>${esc(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum pedido no mês.</div>'}</section>
+      ${cupM ? `<section class="box"><div class="box-head"><h2>Cupons do site</h2><span class="small mute">${cupM.usos} uso(s) pago(s) · vendido ${brl(cupM.vendido)} · descontos ${brl(cupM.desc)} · comissão gerada ${brl(cupM.gerada)} · paga no mês ${brl(cupM.pagoMes)}</span></div>
+        ${cupM.rs.length ? `<table class="tbl"><thead><tr><th>Cupom</th><th>Dono</th><th class="r">Usos</th><th class="r">Vendido</th><th class="r">Descontos</th><th class="r">Comissão</th></tr></thead><tbody>
+        ${cupM.rs.map(({ c, r }) => `<tr style="cursor:default"><td class="num">${esc(c.codigo)}</td><td>${esc(c.dono || '—')}</td><td class="r num">${r.pagos.length}</td><td class="r num">${brl(r.vendido)}</td><td class="r num">${brl(r.descontos)}</td><td class="r num">${brl(r.gerada)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum uso no mês.</div>'}</section>` : ''}
       <section class="box"><div class="box-head"><h2>Lançamentos do caixa</h2></div>
         ${cx.length ? `<table class="tbl"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Pessoa</th><th class="r">Valor</th></tr></thead><tbody>
         ${cx.map(l => `<tr style="cursor:default"><td class="num">${dataBR(l.data)}</td><td>${esc(l.descricao || '—')}</td><td>${esc(l.categoria)}</td><td>${esc(l.pessoa || '—')}</td><td class="r num ${l.tipo === 'entrada' ? 'ok' : 'erro'}">${l.tipo === 'entrada' ? '+' : '−'}${brl(l.valor)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento no mês.</div>'}</section>

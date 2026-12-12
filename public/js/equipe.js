@@ -5,24 +5,6 @@ import { render } from './shell.js';
 import { NOTION } from './shell.js';
 import { ICON, bindHead, confirmar, formData, pageHead } from './ui.js';
 
-export async function viewMais(v) {
-  const dono = state.membro.papel === 'dono';
-  const item = (go, icone, t, d) => `<button class="mais-card" data-go="${go}">${ICON[icone] || ''}<b>${t}</b><span>${d}</span></button>`;
-  const link = (href, icone, t, d) => `<a class="mais-card" href="${href}" target="_blank" rel="noopener">${ICON[icone] || ''}<b>${t} ↗</b><span>${d}</span></a>`;
-  v.innerHTML = `${pageHead('Ferramentas e configurações', 'Mais')}
-    <div class="mais-grid">
-      ${item('cupons', 'cupons', 'Cupons', 'Descontos do site, usos e comissões')}
-      ${item('relatorios', 'relatorios', 'Relatórios', 'Fechamento do mês, gráficos, metas e orçamento')}
-      ${item('calculadora', 'calculadora', 'Calculadora', 'Preço de venda, taxas e margem')}
-      ${item('equipe', 'equipe', 'Equipe', dono ? 'Convidar e gerenciar acessos' : 'Quem tem acesso')}
-      ${dono ? item('log', 'log', 'Log de atividades', 'Tudo que foi criado, editado ou excluído') : ''}
-      ${item('conta', 'conta', 'Minha conta', 'Senha e sair')}
-      ${link(NOTION.organizacao, 'notion', 'Notion · Organização', 'Página da SWC no Notion')}
-      ${link(NOTION.tarefas, 'tarefas', 'Notion · Tarefas', 'Sprints e tarefas da semana')}
-    </div>`;
-  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
-}
-
 export async function viewConta(v) {
   v.innerHTML = `${pageHead('Acesso', 'Minha conta')}
     <div class="cols"><div class="box"><div class="box-head"><h2>Trocar senha</h2></div><div style="padding:18px">

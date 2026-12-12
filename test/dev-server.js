@@ -21,7 +21,8 @@ const db = memdb({
   central_assinaturas: [
     { id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", nome: "Canva", valor: 34.9, ciclo: "Mensal", proxima: hoje, pago_por: null, categoria: "Ferramentas / assinaturas", status: "Ativa" },
     { id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd2", nome: "Hostinger", valor: 119.88, ciclo: "Anual", proxima: somar(1), pago_por: S.b, categoria: "Ferramentas / assinaturas", status: "Ativa" }],
-  central_contas: [], central_fichas: [], central_fechamentos: [], central_arquivos: [], central_cobrancas: [], central_rateios: [], central_pedidos: [], central_itens: ["P","M","G"].flatMap(t => ["Preto","Off-white"].map(c => ({ id: require("crypto").randomUUID(), nome: "Camiseta Raiz", categoria: "Peça pronta", colecao: "Essentials", cor: c, tamanho: t, unidade: "un", quantidade: 3, estoque_minimo: 1, custo_unitario: null, preco_venda: 149.9, criado_em: "2026-12-01 00:00:00.000", atualizado_em: "2026-12-01 00:00:00.000" }))), central_orcamentos: [], central_metas: [], central_avisos_site: [], central_log: [], central_convites: [], central_mov_estoque: [], central_pedido_itens: []
+  central_cupons: [{ id: "cccccccc-0000-4000-8000-000000000001", codigo: "PEDRO10", tipo: "percentual", valor: 10, dono: "Pedro Influ", dono_contato: "@pedro", comissao_tipo: "percentual", comissao_valor: 10, um_por_cliente: 1, ativo: 1, criado_em: "2026-12-01 00:00:00.000", atualizado_em: "2026-12-01 00:00:00.000" }],
+  central_comissoes: [], central_contas: [], central_fichas: [], central_fechamentos: [], central_arquivos: [], central_cobrancas: [], central_rateios: [], central_pedidos: [], central_itens: ["P","M","G"].flatMap(t => ["Preto","Off-white"].map(c => ({ id: require("crypto").randomUUID(), nome: "Camiseta Raiz", categoria: "Peça pronta", colecao: "Essentials", cor: c, tamanho: t, unidade: "un", quantidade: 3, estoque_minimo: 1, custo_unitario: null, preco_venda: 149.9, criado_em: "2026-12-01 00:00:00.000", atualizado_em: "2026-12-01 00:00:00.000" }))), central_orcamentos: [], central_metas: [], central_avisos_site: [], central_log: [], central_convites: [], central_mov_estoque: [], central_pedido_itens: []
 });
 const user = { id: U, email: "bruno@teste", nome: "Bruno", papel: "dono" };
 let rev = 1;
@@ -30,6 +31,11 @@ const arqs = new Map();
 const extra = {
   central_saldo: () => db.T.central_caixa.reduce((s, l) => s + (l.tipo === "entrada" ? 1 : -1) * Number(l.valor), 0),
   central_meses: () => [hoje.slice(0, 7)],
+  central_cupons_usos: () => [
+    { cupom_id: "cccccccc-0000-4000-8000-000000000001", codigo: "PEDRO10", pedido: "SWC-AAA1", situacao: "paid", pago: true, cliente: "Ana", email: "ana@x.com", tem_conta: true, pecas: 299.8, desconto: 29.98, desconto_frete: 0, total: 289.82, em: new Date().toISOString() },
+    { cupom_id: "cccccccc-0000-4000-8000-000000000001", codigo: "PEDRO10", pedido: "SWC-AAA2", situacao: "delivered", pago: true, cliente: "Caio", email: "caio@x.com", tem_conta: false, pecas: 149.9, desconto: 14.99, desconto_frete: 0, total: 154.91, em: new Date().toISOString() },
+    { cupom_id: "cccccccc-0000-4000-8000-000000000001", codigo: "PEDRO10", pedido: "SWC-AAA3", situacao: "awaiting_payment", pago: false, cliente: "Duda", email: "duda@x.com", tem_conta: false, pecas: 149.9, desconto: 14.99, desconto_frete: 0, total: 154.91, em: new Date().toISOString() }],
+  central_cupons_dos_pedidos: () => [],
   central_serie: () => Array.from({ length: 6 }, (_, i) => ({ mes: rpc.somarMeses(hoje.slice(0, 7) + '-01', i - 5).slice(0, 7), entradas: 0, saidas: 0, vendas: 0 })),
   central_buscar: (b) => { const t = String(b.p_q || '').toLowerCase(); if (t.length < 2) return [];
     return [...db.T.central_itens.filter(i => (i.nome + ' ' + (i.cor || '')).toLowerCase().includes(t)).map(i => ({ tipo: 'item', id: i.id, titulo: [i.nome, i.cor, i.tamanho].filter(Boolean).join(' · '), sub: i.colecao || 'Estoque' })),

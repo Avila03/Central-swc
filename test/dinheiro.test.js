@@ -84,3 +84,16 @@ test("assinatura no cartão de um sócio: vira compra do bolso dividida pela par
   assert.strictEqual(db.T.central_rateios[0].valor_total, 119.88);
   assert.strictEqual(db.T.central_assinaturas[0].proxima, "2027-12-11");
 });
+
+test("comissão de cupom: paga com saída no caixa e não deixa pagar o mesmo pedido de novo", async () => {
+  const cup = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const db = memdb({ central_socios: socios(), central_cupons: [{ id: cup, codigo: "PEDRO10", dono: "Pedro", tipo: "percentual", valor: 10, comissao_tipo: "percentual", comissao_valor: 10 }] });
+  const ctx = ctxDe(db, "bruno");
+  await chamar(ctx, "central_pagar_comissao", { p: { cupom_id: cup, valor: 25.5, data: "2026-12-11", pedidos: [{ ref: "SWC-1", valor: 13.5 }, { ref: "SWC-2", valor: 12 }] } });
+  assert.deepStrictEqual(db.T.central_caixa.map(l => [l.tipo, l.valor, l.categoria, l.pessoa]), [["saida", 25.5, "Comissão / divulgação", "Pedro"]]);
+  assert.strictEqual(db.T.central_comissoes.length, 1);
+  await assert.rejects(chamar(ctx, "central_pagar_comissao", { p: { cupom_id: cup, valor: 12, pedidos: [{ ref: "SWC-2", valor: 12 }] } }), /já foi paga/);
+  await chamar(ctx, "central_excluir_comissao", { p_id: db.T.central_comissoes[0].id });
+  assert.strictEqual(db.T.central_comissoes.length, 0);
+  assert.strictEqual(db.T.central_caixa.length, 0);
+});

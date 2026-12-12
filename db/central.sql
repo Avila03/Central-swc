@@ -365,3 +365,19 @@ CREATE TABLE IF NOT EXISTS central_cupons (
   CONSTRAINT central_cupons_tipo_chk CHECK (tipo IN ('percentual','valor','frete')),
   CONSTRAINT central_cupons_comissao_chk CHECK (comissao_tipo IN ('nenhuma','percentual','valor'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Comissões pagas aos donos dos cupons: cada pagamento lista os pedidos do site que ele quita.
+CREATE TABLE IF NOT EXISTS central_comissoes (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  cupom_id CHAR(36) NOT NULL,
+  data DATE NOT NULL,
+  valor DECIMAL(12,2) NOT NULL,
+  pedidos JSON NOT NULL,
+  caixa_id CHAR(36) NULL,
+  comprovante_url VARCHAR(1000) NULL,
+  obs TEXT NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY central_comissoes_cupom_idx (cupom_id),
+  CONSTRAINT central_comissoes_cupom_fk FOREIGN KEY (cupom_id) REFERENCES central_cupons(id) ON DELETE CASCADE,
+  CONSTRAINT central_comissoes_caixa_fk FOREIGN KEY (caixa_id) REFERENCES central_caixa(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

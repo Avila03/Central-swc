@@ -7,23 +7,24 @@ import { viewSocios } from './socios.js';
 import { viewAssinaturas } from './assinaturas.js';
 import { viewCalendario } from './calendario.js';
 import { $, erro, esc, state } from './core.js';
-import { viewConta, viewEquipe, viewLog, viewMais } from './equipe.js';
+import { viewConta, viewEquipe, viewLog } from './equipe.js';
 import { viewCupons } from './cupons.js';
 import { viewEstoque } from './estoque.js';
 import { viewInicio } from './inicio.js';
 import { carregarAvisos, viewPedidos } from './pedidos.js';
 import { viewRelatorios } from './relatorios.js';
 import { gravarRota, irPara, reabrirDaRota, rotaState } from './rotas.js';
-import { ICON, LET, esqueleto } from './ui.js';
+import { ICON, LET, closeSheet, esqueleto, openSheet, sheetHead } from './ui.js';
 
-// menu enxuto: 5 entradas; Dinheiro agrupa caixa/contas/sócios e Mais agrupa o resto
+// menu lateral com todas as abas (painel pensado para o computador); no celular, 4 atalhos + Menu
 export const DINHEIRO = [['caixa', 'Lançamentos'], ['contas', 'Contas'], ['assinaturas', 'Assinaturas'], ['socios', 'Entre sócios'], ['calendario', 'Calendário']];
-export const GRUPO_MAIS = ['mais', 'cupons', 'relatorios', 'calculadora', 'equipe', 'log', 'conta'];
-export const TABS = () => [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['dinheiro', 'Dinheiro'], ['mais', 'Mais']];
-const grupoDe = (tab) => DINHEIRO.some(([k]) => k === tab) ? 'dinheiro' : GRUPO_MAIS.includes(tab) ? 'mais' : tab;
+export const TABS = () => [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['dinheiro', 'Dinheiro'], ['cupons', 'Cupons'], ['relatorios', 'Relatórios'], ['calculadora', 'Calculadora']];
+export const TABS_EQUIPE = () => [['equipe', 'Equipe'], ...(state.membro?.papel === 'dono' ? [['log', 'Log']] : []), ['conta', 'Minha conta']];
+const grupoDe = (tab) => DINHEIRO.some(([k]) => k === tab) ? 'dinheiro' : tab;
 
 export const NOTION = { organizacao: 'https://www.notion.so/41fb54ab0a5f812d9a92f6ea2999d48a', tarefas: 'https://www.notion.so/41fb54ab0a5f816ebaa9f6a72822b326' };
-export const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['dinheiro', 'Dinheiro'], ['mais', 'Mais']];
+export const MOBILE_TABS = [['inicio', 'Início'], ['pedidos', 'Pedidos'], ['estoque', 'Estoque'], ['dinheiro', 'Dinheiro']];
+const NO_MENU_MOBILE = () => [...TABS().slice(4), ...TABS_EQUIPE()];
 
 export function render() {
   const tab = state.tab;
@@ -33,7 +34,8 @@ export function render() {
     <aside class="side">
       <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div></div>
       ${botaoBusca()}
-      <nav class="menu">${TABS().map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
+      <nav class="menu">${TABS().map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}
+        <div class="sep"></div>${TABS_EQUIPE().map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
       <div class="notion"><div class="eyebrow" style="margin:0 0 6px 12px">Notion</div>
         <a href="${NOTION.organizacao}" target="_blank" rel="noopener">${ICON.notion}Organização<span>↗</span></a>
         <a href="${NOTION.tarefas}" target="_blank" rel="noopener">${ICON.tarefas}Tarefas SWC<span>↗</span></a></div>
@@ -45,10 +47,12 @@ export function render() {
       <main class="main"><div class="wrap" id="view" aria-busy="true">${esqueleto(tab)}</div></main>
     </div>
   </div>
-  <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
+  <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}
+    <button id="menu-m" class="${NO_MENU_MOBILE().some(([k]) => k === ativo) ? 'on' : ''}">${ICON.mais}Menu</button></nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => irPara(b.dataset.tab === 'dinheiro' ? 'caixa' : b.dataset.tab));
   $('#recarregar-m').onclick = () => renderView();
   $('#abrir-busca').onclick = abrirBusca; $('#busca-m').onclick = abrirBusca;
+  $('#menu-m').onclick = menuMobile;
   iniciarTempoReal(); pintarStatus();
   renderView();
   if (!['inicio', 'pedidos'].includes(tab)) carregarAvisos().catch(() => {});
@@ -56,7 +60,7 @@ export function render() {
 
 export async function renderView() {
   const v = $('#view');
-  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, socios: viewSocios, assinaturas: viewAssinaturas, calendario: viewCalendario, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, mais: viewMais, cupons: viewCupons };
+  const views = { inicio: viewInicio, pedidos: viewPedidos, estoque: viewEstoque, caixa: viewCaixa, equipe: viewEquipe, log: viewLog, contas: viewContas, socios: viewSocios, assinaturas: viewAssinaturas, calendario: viewCalendario, calculadora: viewCalculadora, relatorios: viewRelatorios, conta: viewConta, cupons: viewCupons };
   try {
     let alvo = v;
     if (grupoDe(state.tab) === 'dinheiro') {
@@ -73,4 +77,14 @@ export async function renderView() {
     if (rotaState.carregando) { rotaState.carregando = false; reabrirDaRota(); }
   }
   catch (e) { erro(e); v.innerHTML = `<div class="empty">Não deu pra carregar. <button class="btn ghost sm" onclick="location.reload()">Tentar de novo</button></div>`; }
+}
+
+// celular: as abas que não cabem embaixo, numa lista
+function menuMobile() {
+  openSheet(`${sheetHead('Menu', 'SWC Central')}
+    <div class="menu-m">${NO_MENU_MOBILE().map(([k, l]) => `<button data-ir="${k}" class="${state.tab === k ? 'on' : ''}">${ICON[k] || ''}<span>${l}</span></button>`).join('')}
+      <a href="${NOTION.organizacao}" target="_blank" rel="noopener">${ICON.notion}<span>Notion · Organização ↗</span></a>
+      <a href="${NOTION.tarefas}" target="_blank" rel="noopener">${ICON.tarefas}<span>Notion · Tarefas ↗</span></a></div>`, (el) => {
+    el.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => { closeSheet(); irPara(b.dataset.ir); });
+  });
 }

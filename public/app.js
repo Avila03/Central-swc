@@ -17,6 +17,11 @@ import './js/shell.js';
 import './js/ui.js';
 import './js/versao.js';
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // versão nova publicada: quando o service worker novo assume, recarrega uma vez para usar as telas novas
+  const tinha = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !window.__swRecarregou) { window.__swRecarregou = true; location.reload(); } });
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+}
 
 iniciar();

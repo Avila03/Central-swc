@@ -36,11 +36,11 @@ export async function viewContas(v) {
         const venc = c.status === 'Pendente' && c.vencimento < h;
         return `<tr data-conta="${c.id}"><td class="num ${venc ? 'erro' : 'mute'}" style="width:110px">${dataBR(c.vencimento)}</td>
           <td><div class="t">${esc(c.descricao)}${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro" data-stop>📎</a>` : ''}</div>
-            <div class="s">${esc(c.natureza)}${c.recorrencia !== 'Única' ? ' · ' + esc(c.recorrencia).toLowerCase() : ''}${c.status === 'Pago' ? ' · <span class="ok">pago ' + dataBR(c.pago_em).slice(0, 5) + '</span>' : venc ? ' · <span class="erro">atrasada</span>' : ''}</div></td>
+            <div class="s">${esc(c.natureza)}${c.recorrencia !== 'Única' ? ' · ' + esc(c.recorrencia).toLowerCase() : ''}${c.status === 'Pago' ? ' · <span class="ok">pago ' + dataBR(c.pago_em) + '</span>' : venc ? ' · <span class="erro">atrasada</span>' : ''}</div></td>
           <td class="r num ${c.tipo === 'pagar' ? 'erro' : 'ok'}">${c.tipo === 'pagar' ? '−' : '+'}${brl(c.valor)}</td>
           <td class="r" style="width:1%">${c.status === 'Pendente' ? `<button class="btn sm" data-quitar="${c.id}" data-stop>${c.tipo === 'pagar' ? 'Pagar' : 'Recebi'}</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div>` : '<div class="empty">Nenhuma conta aqui.</div>'}</div>
-    <p class="small mute">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento. Assinaturas têm aba própria.</p>`;
+    <p class="dica-texto">Ao marcar como paga, o valor entra no Caixa. Se a conta se repete, a próxima já é criada com o novo vencimento. Assinaturas têm aba própria.</p>`;
   bindHead(v);
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { contasState.filtro = b.dataset.f; viewContas(v); });
   v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { contasState.tipo = b.dataset.t; viewContas(v); });

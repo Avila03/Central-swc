@@ -15,6 +15,10 @@ const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', 
 
 export async function viewInicio(v) {
   const mes = mesAtual(), ini = mes + '-01', h = hoje(), em7 = dia(7), em30 = dia(30);
+  // tudo de uma vez: o painel junta essas leituras num pedido só ao servidor
+  const antMes = new Date(Date.UTC(+hoje().slice(0, 4), +hoje().slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+  const cuponsP = carregarCupons().catch(() => null);
+  const fechP = Number(hoje().slice(8)) <= 10 ? sb.from('central_fechamentos').select('mes').eq('mes', antMes) : Promise.resolve({ data: [{ mes: antMes }] });
   const [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, assR, avisos] = await Promise.all([
     sb.rpc('central_saldo'),
     sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
@@ -44,14 +48,14 @@ export async function viewInicio(v) {
   // ---- o que precisa de ação, do mais urgente pro menos
   const tarefas = [];
   // comissões de cupom liberadas (pedido pago e ainda não pago ao dono)
-  try {
-    const cp = await carregarCupons();
-    cp.cupons.forEach(c => { const r = resumoCupom(c, cp.usos, cp.pagamentos); if (r.aPagar > 0) tarefas.push({ tom: 'ouro', tipo: 'Comissão de cupom', txt: `${c.codigo}${c.dono ? ' · ' + c.dono : ''} · ${brl(r.aPagar)}`, sub: `${r.abertos.length} pedido(s) pago(s) com o cupom`, acao: 'Pagar', fn: () => detalheCupom(c) }); });
-  } catch { /* sem cupons ainda */ }
+  {
+    const cp = await cuponsP;
+    if (cp) cp.cupons.forEach(c => { const r = resumoCupom(c, cp.usos, cp.pagamentos); if (r.aPagar > 0) tarefas.push({ tom: 'ouro', tipo: 'Comissão de cupom', txt: `${c.codigo}${c.dono ? ' · ' + c.dono : ''} · ${brl(r.aPagar)}`, sub: `${r.abertos.length} pedido(s) pago(s) com o cupom`, acao: 'Pagar', fn: () => detalheCupom(c) }); });
+  }
   // nos primeiros dias do mês, lembra de fechar o anterior
   if (Number(h.slice(8)) <= 10) {
-    const ant = new Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
-    const { data: fx } = await sb.from('central_fechamentos').select('mes').eq('mes', ant);
+    const ant = antMes;
+    const { data: fx } = await fechP;
     if (fx && !fx.length) tarefas.push({ tom: 'ouro', tipo: 'Fechamento', txt: `Fechar ${nomeDoMes(ant).toLowerCase()}`, sub: 'conferir pendências e baixar o PDF do mês', acao: 'Fechar', fn: () => { relState.mes = ant; irPara('relatorios'); } });
   }
   const nomeSocio = Object.fromEntries(socR.data.map(s => [s.id, s.nome]));

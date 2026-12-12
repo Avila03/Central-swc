@@ -18,8 +18,8 @@ function lerRetornoEmail() {
 
 export function telaNovaSenha() {
   openSheet(`${sheetHead('Defina sua nova senha', 'Redefinição de senha')}
-    <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="6" required autocomplete="new-password"></div>
-    <div class="field"><label>Repita a senha</label><input name="s2" type="password" minlength="6" required autocomplete="new-password"></div>
+    <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div class="field"><label>Repita a senha</label><input name="s2" type="password" minlength="8" required autocomplete="new-password"></div>
     <div class="actions"><button class="btn" type="submit">Salvar nova senha</button></div></form>`, (el) => {
     $('#f', el).onsubmit = async (e) => {
       e.preventDefault(); const d = formData(e.target);
@@ -70,7 +70,7 @@ export function renderLogin(modo = 'entrar') {
       <div class="sub">${modo === 'entrar' ? 'Pedidos, estoque e caixa da marca.' : 'Use o e-mail que recebeu o convite.'}</div>
       <form id="f-login">
         <div class="field"><label>E-mail</label><input name="email" type="email" autocomplete="email" required></div>
-        <div class="field"><label>Senha</label><input name="senha" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" minlength="6" required></div>
+        <div class="field"><label>Senha</label><input name="senha" type="password" autocomplete="${modo === 'entrar' ? 'current-password' : 'new-password'}" ${modo === 'entrar' ? '' : 'minlength="8" placeholder="mínimo 8 caracteres"'} required></div>
         <button class="btn block" type="submit" style="padding:12px">${modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
       </form>
       <p class="mute small" style="margin-top:20px">

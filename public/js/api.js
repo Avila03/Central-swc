@@ -22,6 +22,30 @@ async function chamar(url, body, metodo = 'POST') {
   return { data: j?.data ?? null, error: null };
 }
 
+// ---------- leituras em lote ----------
+// Leituras pedidas no mesmo instante (ex.: o Promise.all de uma tela) vão juntas num pedido só ao servidor.
+const RPC_LEITURA = new Set(['central_meses', 'central_saldo', 'central_serie', 'central_cupons_usos', 'central_cupons_dos_pedidos', 'central_buscar']);
+let fila = [];
+function emLote(item) {
+  return new Promise((ok) => {
+    fila.push({ item, ok });
+    if (fila.length === 1) setTimeout(enviarLote, 0);
+  });
+}
+async function enviarLote() {
+  const lote = fila; fila = [];
+  if (lote.length === 1) { const { item, ok } = lote[0]; return ok(await chamar(item.rpc ? '/api/rpc/' + item.rpc : '/api/q', item.body)); }
+  for (let i = 0; i < lote.length; i += 40) {
+    const parte = lote.slice(i, i + 40);
+    const r = await chamar('/api/lote', { itens: parte.map(x => x.item) });
+    parte.forEach((x, k) => {
+      if (r.error) return x.ok({ data: null, error: r.error });
+      const res = r.data[k] || {};
+      x.ok(res.error ? { data: null, error: res.error } : { data: res.data ?? null, error: null });
+    });
+  }
+}
+
 class Consulta {
   constructor(t) { this.q = { t, op: 'select', f: [], o: [] }; }
   select(cols = '*') { if (this.q.op === 'select') this.q.cols = cols; else { this.q.ret = true; this.q.cols = cols; } return this; }
@@ -50,12 +74,15 @@ class Consulta {
   range(a, b) { this.q.rng = [a, b]; return this; }
   single() { this.q.one = 'single'; return this; }
   maybeSingle() { this.q.one = 'maybe'; return this; }
-  then(ok, erro) { return chamar('/api/q', this.q).then(ok, erro); }
+  then(ok, erro) {
+    const p = this.q.op === 'select' ? emLote({ body: this.q }) : chamar('/api/q', this.q);
+    return p.then(ok, erro);
+  }
 }
 
 export const sb = {
   from: (t) => new Consulta(t),
-  rpc: (nome, args) => chamar('/api/rpc/' + encodeURIComponent(nome), args || {}),
+  rpc: (nome, args) => RPC_LEITURA.has(nome) ? emLote({ rpc: nome, body: args || {} }) : chamar('/api/rpc/' + encodeURIComponent(nome), args || {}),
   auth: {
     async getSession() {
       const r = await chamar('/api/auth/sessao', null, 'GET');
@@ -105,3 +132,7 @@ export async function lerRevisao() {
 export async function enviarArquivo(nome, tipo, base64) {
   return chamar('/api/arquivos', { nome, tipo, base64 });
 }
+
+// aparelhos conectados da conta e "sair de todos os outros"
+export const listarSessoes = () => chamar('/api/auth/sessoes', null, 'GET');
+export const sairDosOutros = () => chamar('/api/auth/sair-dos-outros', {});

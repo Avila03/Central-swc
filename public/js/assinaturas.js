@@ -1,7 +1,7 @@
 import { campoComprovante } from './comprovante.js';
 // Assinaturas: cada serviço com seu ciclo e dia de cobrança. "Cobrou" lança no caixa
 // (ou vira compra do bolso dividida, se for no cartão de um sócio) e passa para a próxima data.
-import { $, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje, sb, somarMeses, toNum, toast } from './core.js';
+import { $, CAT_SAIDA, FORMAS, brl, desfazer, dataBR, erro, esc, fmtIn, hoje, sb, somarMeses, toNum, toast } from './core.js';
 import { irPara } from './rotas.js';
 import { renderView } from './shell.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
@@ -29,7 +29,7 @@ export async function carregarAssinaturas() {
 }
 
 const quemPaga = (a, socios) => (a.pago_por ? 'cartão de ' + (socios.find(s => s.id === a.pago_por)?.nome || 'sócio') : 'caixa da marca');
-const quando = (a) => (a.ciclo === 'Anual' ? `todo ano em ${dataBR(a.proxima).slice(0, 5)}` : `todo dia ${Number(a.proxima.slice(8))}`);
+const quando = (a) => (a.ciclo === 'Anual' ? `todo ano em ${dataBR(a.proxima).replace(/ \d{4}$/, '')}` : `todo dia ${Number(a.proxima.slice(8))}`);
 
 export async function viewAssinaturas(v) {
   const { assinaturas, socios } = await carregarAssinaturas();
@@ -61,7 +61,7 @@ export async function viewAssinaturas(v) {
     ${proximas.length ? `<div class="box"><div class="box-head"><h2>Próximas cobranças</h2><a href="#" class="small ouro" id="ir-cal2">ver no calendário</a></div>
       <div class="tbl-wrap"><table class="tbl"><tbody>${proximas.map(({ a, d }) => `<tr style="cursor:default"><td class="num mute" style="width:110px">${dataBR(d)}</td>
         <td><div class="t">${esc(a.nome)}</div><div class="s">${esc(quemPaga(a, socios))}</div></td><td class="r num">${brl(a.valor)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-    <p class="small mute">Quando chegar o dia, toque em <b>Cobrou</b>: se for no caixa, o valor sai do caixa; se for no cartão de um sócio, vira compra do bolso dividida pela participação.</p>`;
+    <p class="dica-texto">Quando chegar o dia, toque em <b>Cobrou</b>: se for no caixa, o valor sai do caixa; se for no cartão de um sócio, vira compra do bolso dividida pela participação.</p>`;
   bindHead(v);
   v.querySelectorAll('[data-ass]').forEach(r => r.onclick = (e) => { if (e.target.closest('[data-stop]')) return; formAssinatura(assinaturas.find(a => a.id === r.dataset.ass), socios); });
   v.querySelectorAll('[data-cobrou]').forEach(b => b.onclick = () => cobrarAssinatura(assinaturas.find(a => a.id === b.dataset.cobrou), socios));
@@ -146,15 +146,22 @@ export function cobrarAssinatura(a, socios) {
       e.preventDefault();
       const d = formData(e.target), valor = toNum(d.valor);
       if (!valor || valor <= 0) return toast('Valor inválido');
-      const { error } = await sb.rpc('central_cobrar_assinatura', { p_id: a.id, p_valor: valor, p_data: d.data, p_forma: d.forma || null, p_comprovante: d.comp.trim() || null });
+      const { data: ref, error } = await sb.rpc('central_cobrar_assinatura', { p_id: a.id, p_valor: valor, p_data: d.data, p_forma: d.forma || null, p_comprovante: d.comp.trim() || null });
       if (error) return erro(error);
-      closeSheet(); toast(pagador ? 'Lançado e dividido entre os sócios' : 'Lançado no caixa'); renderView();
+      closeSheet(); renderView();
+      toast(pagador ? 'Lançado e dividido entre os sócios' : 'Lançado no caixa', 0, desfazer(() => desfazerCobranca(a, ref)));
     };
     $('#pular', el).onclick = async () => {
       if (!await confirmar(`Pular a cobrança de ${dataBR(a.proxima)} sem lançar nada? A próxima vai para ${dataBR(somarMeses(a.proxima, passo(a)))}.`, { ok: 'Pular' })) return;
       const { error } = await sb.rpc('central_cobrar_assinatura', { p_id: a.id, p_pular: true });
       if (error) return erro(error);
-      closeSheet(); toast('Cobrança pulada'); renderView();
+      closeSheet(); renderView(); toast('Cobrança pulada', 0, desfazer(() => desfazerCobranca(a, null)));
     };
   });
+}
+
+async function desfazerCobranca(a, ref) {
+  const { error } = await sb.rpc('central_desfazer_assinatura', { p_id: a.id, p_ref: ref || null, p_proxima: a.proxima });
+  if (error) return erro(error);
+  toast('Desfeito'); renderView();
 }

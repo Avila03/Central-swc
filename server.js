@@ -28,7 +28,7 @@ function limitarReimportacao() { const a = Date.now(); ultimasReimportacoes = ul
 const MIME = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".png": "image/png", ".webp": "image/webp",
-  ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json"
+  ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json"
 };
 
 function cabecalhos(res) {
@@ -88,7 +88,7 @@ async function api(req, res, url) {
 
   // links que chegam por e-mail
   if (metodo === "GET" && (rota === "/api/auth/confirmar" || rota === "/api/auth/redefinir")) {
-    const r = rota.endsWith("confirmar") ? await auth.confirmar(url.searchParams.get("t")) : await auth.redefinirPorLink(url.searchParams.get("t"));
+    const r = rota.endsWith("confirmar") ? await auth.confirmar(url.searchParams.get("t"), req.headers["user-agent"]) : await auth.redefinirPorLink(url.searchParams.get("t"), req.headers["user-agent"]);
     res.writeHead(302, { Location: r.redirect, "Cache-Control": "no-store", ...(r.cookie ? { "Set-Cookie": r.cookie } : {}) });
     return res.end();
   }
@@ -98,7 +98,7 @@ async function api(req, res, url) {
   const ip = ipDe(req);
   const enviar = (r) => json(res, 200, { data: r.json }, r.cookie ? { "Set-Cookie": r.cookie } : {});
 
-  if (metodo === "POST" && rota === "/api/auth/entrar") return enviar(await auth.entrar(body, ip));
+  if (metodo === "POST" && rota === "/api/auth/entrar") return enviar(await auth.entrar(body, ip, req.headers["user-agent"]));
   if (metodo === "POST" && rota === "/api/auth/criar") return enviar(await auth.criarConta(body, ip, BASE));
   if (metodo === "POST" && rota === "/api/auth/esqueci") return enviar(await auth.esqueci(body, ip, BASE));
   if (metodo === "POST" && rota === "/api/auth/sair") return enviar(await auth.sair(req));
@@ -110,6 +110,8 @@ async function api(req, res, url) {
   }
   if (!user) return json(res, 401, { error: { message: "Sessão expirada. Entre de novo.", code: "sem_sessao" } });
   if (metodo === "POST" && rota === "/api/auth/senha") return enviar(await auth.trocarSenha(user, body, req));
+  if (metodo === "GET" && rota === "/api/auth/sessoes") return enviar(await auth.sessoes(user, req));
+  if (metodo === "POST" && rota === "/api/auth/sair-dos-outros") return enviar(await auth.sairDosOutros(user, req));
   if (!user.papel) return json(res, 403, { error: { message: "Sem acesso ao painel", code: "sem_acesso" } });
 
   if (metodo === "GET" && rota === "/api/rev") {
@@ -127,6 +129,31 @@ async function api(req, res, url) {
       const ctx = { cx, user, mudou: false };
       const out = await dados.executar(ctx, body);
       if (!leitura && ctx.mudou) await dados.marcarRevisao(cx);
+      return out;
+    });
+    return json(res, 200, { data });
+  }
+
+  // várias leituras num pedido só (o painel junta as consultas de uma tela); só leitura, até 40 por vez
+  if (metodo === "POST" && rota === "/api/lote") {
+    const itens = Array.isArray(body.itens) ? body.itens.slice(0, 40) : [];
+    const data = await db.tx(async (cx) => {
+      const out = [];
+      for (const it of itens) {
+        try {
+          const ctx = { cx, user, mudou: false };
+          if (it && it.rpc) {
+            if (!rpc.SO_LEITURA.has(it.rpc)) throw Object.assign(new Error("Só leitura em lote"), { publico: true, status: 400 });
+            out.push({ data: (await rpc.chamar(ctx, it.rpc, it.body || {})) ?? null });
+          } else {
+            if (((it && it.body && it.body.op) || "select") !== "select") throw Object.assign(new Error("Só leitura em lote"), { publico: true, status: 400 });
+            out.push({ data: await dados.executar(ctx, it.body) });
+          }
+        } catch (e) {
+          if (!e || !e.publico) console.error("swc_central_lote_item", e && (e.code || e.message));
+          out.push({ error: { message: e && e.publico ? e.message : "Erro ao carregar", code: e && e.code } });
+        }
+      }
       return out;
     });
     return json(res, 200, { data });
@@ -169,7 +196,7 @@ function servirArquivo(req, res, arquivo) {
   res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
   res.setHeader("ETag", e.etag);
   if (path.basename(arquivo) === "sw.js" || ext === ".html") res.setHeader("Cache-Control", "no-cache");
-  else if (arquivo.includes(path.sep + "assets" + path.sep)) res.setHeader("Cache-Control", "public, max-age=604800");
+  else if (arquivo.includes(path.sep + "assets" + path.sep) || arquivo.includes(path.sep + "fonts" + path.sep)) res.setHeader("Cache-Control", "public, max-age=604800");
   else res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
   if (req.headers["if-none-match"] === e.etag) { res.writeHead(304); res.end(); return true; }
   const gz = e.gz && /\bgzip\b/.test(req.headers["accept-encoding"] || "");

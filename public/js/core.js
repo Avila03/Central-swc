@@ -12,9 +12,23 @@ export const num = (n) => (Number(n) || 0).toLocaleString('pt-BR', { maximumFrac
 
 export const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
-export const dataBR = (d) => d ? new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '';
+// datas num formato só: "11 dez" (ano só quando não é o atual) e "11 dez, 23:48"
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const partesSP = (dt) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(dt).map(p => [p.type, p.value]));
+const paraData = (d) => d instanceof Date ? d : new Date(String(d).length === 10 ? d + 'T12:00:00-03:00' : String(d).replace(' ', 'T'));
+export const dataBR = (d) => {
+  if (!d) return '';
+  const dt = paraData(d); if (isNaN(dt)) return String(d);
+  const p = partesSP(dt), ano = partesSP(new Date()).year;
+  return `${Number(p.day)} ${MESES[Number(p.month) - 1]}${p.year !== ano ? ' ' + p.year : ''}`;
+};
 
-export const dataHoraBR = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+export const dataHoraBR = (d) => {
+  if (!d) return '';
+  const dt = paraData(d); if (isNaN(dt)) return String(d);
+  const p = partesSP(dt);
+  return `${dataBR(dt)}, ${p.hour}:${p.minute}`;
+};
 
 export const mesAtual = () => hoje().slice(0, 7);
 
@@ -22,10 +36,17 @@ export const toNum = (v) => { if (v === '' || v == null) return null; const n = 
 
 export const fmtIn = (n) => n == null ? '' : String(n).replace('.', ',');
 
-export function toast(msg, ms = 2400) {
+// aviso rápido; com acao = { rotulo, fn } mostra um botão (ex.: Desfazer) e fica mais tempo
+export function toast(msg, ms = 2400, acao = null) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  if (acao) {
+    const b = document.createElement('button'); b.className = 'toast-acao'; b.textContent = acao.rotulo || 'Desfazer';
+    b.onclick = async () => { b.disabled = true; t.classList.add('hidden'); try { await acao.fn(); } catch (e) { erro(e); } };
+    t.append(' ', b); ms = Math.max(ms, 7000);
+  }
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), ms);
 }
+export const desfazer = (fn) => ({ rotulo: 'Desfazer', fn });
 
 export function erro(e) { console.error(e); toast('Erro: ' + (e?.message || e), 4000); }
 
@@ -33,7 +54,7 @@ export const CATEGORIAS_ITEM = ['Peça pronta', 'Peça lisa', 'Transfer DTF', 'E
 
 export const CANAIS = ['Site', 'Instagram', 'WhatsApp', 'Feira / evento', 'Outro'];
 
-export const NATUREZAS = ['Assinatura', 'Compra', 'Aluguel', 'Serviço', 'Parcela', 'Imposto / taxa', 'Venda', 'Outro'];
+export const NATUREZAS = ['Compra', 'Aluguel', 'Serviço', 'Parcela', 'Imposto / taxa', 'Venda', 'Outro'];
 
 export const RECORRENCIAS = ['Única', 'Mensal', 'Trimestral', 'Anual'];
 

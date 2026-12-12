@@ -1,8 +1,8 @@
 import { campoComprovante } from './comprovante.js';
-import { $, PARCELAS, brl, dataBR, erro, esc, fmtIn, hoje, num, partesIguais, sb, state, toNum, toast } from './core.js';
+import { $, PARCELAS, brl, desfazer, dataBR, erro, esc, fmtIn, hoje, num, partesIguais, sb, state, toNum, toast } from './core.js';
 import { NOME_MODO, formGasto } from './gasto.js';
 import { renderView } from './shell.js';
-import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
+import { bindAcoes, bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
 const STATUS_COB = { Pendente: ['', 'Pendente'], Paga: ['ouro', 'Pago, falta confirmar'], Confirmada: ['ok', 'Confirmado'] };
 
@@ -43,7 +43,7 @@ export async function viewSocios(v) {
   const somaPart = socios.reduce((a, s) => a + Number(s.participacao), 0);
 
   v.innerHTML = `
-    ${pageHead('Quem pagou do próprio bolso e quem deve quanto', 'Entre sócios', `${dono ? '<button class="btn ghost" id="cfg">Sociedade</button>' : ''}${eu ? '<button class="btn ghost" id="divida">+ Dívida</button>' : ''}<button class="btn primary" id="novo">+ Paguei do bolso</button>`)}
+    ${pageHead('Quem pagou do próprio bolso e quem deve quanto', 'Entre sócios', `${eu ? '<button class="btn ghost" id="divida">+ Dívida</button>' : ''}<button class="btn primary" id="novo">+ Paguei do bolso</button>`)}
     ${Math.abs(somaPart - 100) > 0.01 ? `<p class="resumo">As participações somam ${num(somaPart)}%. Ajuste em <b>Sociedade</b> pra fechar 100%.</p>` : ''}
     <div class="kpis ${saldos.length === 3 ? 'k3' : saldos.length === 4 ? 'k4' : ''}">
       ${saldos.map(s => `<div class="card kpi ${eu && eu.id === s.id ? 'gold' : ''}">
@@ -63,13 +63,12 @@ export async function viewSocios(v) {
         <td>${!cs.length ? '<span class="pill">sem cobrança</span>' : ok === cs.length ? '<span class="pill ok">acertado</span>' : `<span class="pill ouro">${ok}/${cs.length} confirmados</span>`}</td>
         <td class="r num">${brl(r.valor_total)}</td></tr>`; }).join('')}
       </tbody></table></div>` : '<div class="empty">Nenhuma compra dividida ainda. Use <b>+ Paguei do bolso</b>.</div>'}</div>
-    <p class="small mute">Como funciona: a compra entra no Caixa como saída e o valor pago do bolso entra como aporte de quem pagou. Cada sócio paga a sua parte direto pra quem pagou e marca <b>Paguei</b>. Só quem recebe pode <b>Confirmar</b> e <b>Parcelar</b>.</p>`;
+    <p class="dica-texto">A compra entra no Caixa como saída e o valor pago do bolso entra como aporte de quem pagou. Cada sócio paga a sua parte direto pra quem pagou e marca <b>Paguei</b>. Só quem recebe pode <b>Confirmar</b> e <b>Parcelar</b>.</p>`;
   bindHead(v);
   bindCobrancas(v, cobrancas, nome, eu);
   v.querySelectorAll('[data-rateio]').forEach(tr => tr.onclick = (e) => { if (e.target.closest('[data-stop]')) return; detalheRateio(rateios.find(r => r.id === tr.dataset.rateio), socios, cobrancas); });
   $('#novo').onclick = () => formGasto({ pagador: eu ? eu.id : socios[0]?.id });
   const dv = $('#divida'); if (dv) dv.onclick = () => formDivida(socios, eu);
-  const cfg = $('#cfg'); if (cfg) cfg.onclick = () => formSociedade(socios);
   fab(() => formGasto({ pagador: eu ? eu.id : socios[0]?.id }));
 }
 
@@ -80,17 +79,18 @@ function tabelaCobrancas(lista, nome, rateios, eu) {
     return `<tr style="cursor:default"><td><div class="t">${esc(nome[c.devedor])} → ${esc(nome[c.credor])}</div><div class="s">${esc(rat[c.rateio_id]?.descricao || c.descricao || '')}${c.parcelas ? ` · parcela ${c.parcela}/${c.parcelas}` : ''} · ${c.vencimento ? `<span class="${c.vencimento < hoje() && c.status === 'Pendente' ? 'erro' : ''}">vence ${dataBR(c.vencimento)}</span>` : dataBR(rat[c.rateio_id]?.data || (c.criado_em || '').slice(0, 10))}</div></td>
       <td><span class="pill ${cls}">${txt}</span>${c.comprovante_url ? ` <a href="${esc(c.comprovante_url)}" target="_blank" rel="noopener" class="ouro small">comprovante ↗</a>` : ''}</td>
       <td class="r num">${brl(c.valor)}</td>
-      <td class="r" style="white-space:nowrap">
-        ${c.status === 'Pendente' && souCredor && !c.parcelas ? `<button class="btn ghost sm" data-parcelar="${c.id}">Parcelar</button>` : ''}
-        ${c.status === 'Pendente' ? `<button class="btn ghost sm" data-paguei="${c.id}">Paguei</button>` : ''}
-        ${c.status !== 'Confirmada' && souCredor ? `<button class="btn sm" data-confirmar="${c.id}">Confirmar recebimento</button>` : ''}
-        ${c.status === 'Paga' && !souCredor ? `<span class="small mute">aguardando ${esc(nome[c.credor])}</span>` : ''}
-        ${c.status === 'Confirmada' && souCredor ? `<button class="btn ghost sm" data-desfazer="${c.id}">Desfazer</button>` : ''}
-      </td></tr>`; }).join('')}
+      <td class="r" style="white-space:nowrap">${c.status === 'Paga' && !souCredor ? `<span class="small mute">aguardando ${esc(nome[c.credor])}</span>` : ''}<span class="acoes">${[
+        // a ação principal vem primeiro (no celular as outras vão para o "⋯")
+        c.status !== 'Confirmada' && souCredor ? `<button class="btn sm" data-confirmar="${c.id}">Confirmar recebimento</button>` : '',
+        c.status === 'Pendente' ? `<button class="btn ghost sm" data-paguei="${c.id}">Paguei</button>` : '',
+        c.status === 'Pendente' && souCredor && !c.parcelas ? `<button class="btn ghost sm" data-parcelar="${c.id}">Parcelar</button>` : '',
+        c.status === 'Confirmada' && souCredor ? `<button class="btn ghost sm" data-desfazer="${c.id}">Desfazer</button>` : '',
+      ].join('')}</span></td></tr>`; }).join('')}
   </tbody></table></div>`;
 }
 
 function bindCobrancas(raiz, cobrancas, nome, eu) {
+  bindAcoes(raiz);
   raiz.querySelectorAll('[data-parcelar]').forEach(b => b.onclick = () => formParcelar(cobrancas.find(x => x.id === b.dataset.parcelar), nome));
   raiz.querySelectorAll('[data-paguei]').forEach(b => b.onclick = () => {
     const c = cobrancas.find(x => x.id === b.dataset.paguei);
@@ -104,16 +104,23 @@ function bindCobrancas(raiz, cobrancas, nome, eu) {
         e.preventDefault(); const d = formData(e.target);
         const { error } = await sb.from('central_cobrancas').update({ status: 'Paga', pago_em: d.data, comprovante_url: d.comp.trim() || null }).eq('id', c.id);
         if (error) return erro(error);
-        closeSheet(); toast('Pagamento registrado. Falta a confirmação de ' + nome[c.credor]); renderView();
+        closeSheet(); renderView();
+        toast('Pagamento registrado. Falta a confirmação de ' + nome[c.credor], 0, desfazer(async () => {
+          const r = await sb.from('central_cobrancas').update({ status: 'Pendente', pago_em: null, comprovante_url: null }).eq('id', c.id);
+          if (r.error) return erro(r.error); toast('Desfeito'); renderView();
+        }));
       };
     });
   });
   raiz.querySelectorAll('[data-confirmar]').forEach(b => b.onclick = async () => {
     const c = cobrancas.find(x => x.id === b.dataset.confirmar);
-    if (!await confirmar(`Confirmar que você recebeu ${brl(c.valor)} de ${nome[c.devedor]}?`, { ok: 'Recebi' })) return;
     const { error } = await sb.from('central_cobrancas').update({ status: 'Confirmada', pago_em: c.pago_em || hoje() }).eq('id', c.id);
     if (error) return erro(error);
-    toast('Recebimento confirmado'); renderView();
+    renderView();
+    toast(`Recebimento de ${brl(c.valor)} confirmado`, 0, desfazer(async () => {
+      const r = await sb.from('central_cobrancas').update({ status: 'Paga' }).eq('id', c.id);
+      if (r.error) return erro(r.error); toast('Desfeito'); renderView();
+    }));
   });
   raiz.querySelectorAll('[data-desfazer]').forEach(b => b.onclick = async () => {
     const c = cobrancas.find(x => x.id === b.dataset.desfazer);
@@ -143,7 +150,7 @@ function detalheRateio(r, socios, cobrancas) {
   }, true);
 }
 
-async function formSociedade(socios) {
+export async function formSociedade(socios) {
   const { data: membros, error } = await sb.from('central_membros').select('user_id,nome,email');
   if (error) return erro(error);
   openSheet(`${sheetHead('Sociedade', 'Participação e conta de cada sócio')}

@@ -97,3 +97,23 @@ test("comissão de cupom: paga com saída no caixa e não deixa pagar o mesmo pe
   assert.strictEqual(db.T.central_comissoes.length, 0);
   assert.strictEqual(db.T.central_caixa.length, 0);
 });
+
+test("desfazer o Cobrou de assinatura apaga o lançamento e volta a data", async () => {
+  const id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const db = memdb({ central_socios: socios(), central_assinaturas: [{ id, nome: "Canva", valor: 34.9, ciclo: "Mensal", proxima: "2027-01-31", pago_por: null, categoria: "Ferramentas / assinaturas", status: "Ativa" }] });
+  const ctx = ctxDe(db, "bruno");
+  const ref = await chamar(ctx, "central_cobrar_assinatura", { p_id: id });
+  await chamar(ctx, "central_desfazer_assinatura", { p_id: id, p_ref: ref, p_proxima: "2027-01-31" });
+  assert.strictEqual(db.T.central_caixa.length, 0);
+  assert.strictEqual(db.T.central_assinaturas[0].proxima, "2027-01-31");
+});
+
+test("valor de cobrança entre sócios não muda depois de criado", async () => {
+  const { executar } = require("../lib/dados");
+  const db = memdb({ central_membros: [{ user_id: U.bruno, nome: "Bruno", papel: "dono" }], central_socios: socios(), central_cobrancas: [
+    { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", rateio_id: null, devedor: S.henrico, credor: S.bruno, valor: 100, status: "Pendente" }] });
+  const ctx = ctxDe(db, "bruno"); ctx.user.papel = "dono";
+  await assert.rejects(executar(ctx, { t: "central_cobrancas", op: "update", v: { valor: 1 }, f: [["eq", "id", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"]] }), /não pode ser alterado/);
+  await executar(ctx, { t: "central_cobrancas", op: "update", v: { status: "Paga" }, f: [["eq", "id", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"]] });
+  assert.strictEqual(db.T.central_cobrancas[0].status, "Paga");
+});

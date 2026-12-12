@@ -77,6 +77,7 @@ export function formCaixa(l = null) {
   const x = l || { tipo: 'saida', data: hoje() };
   let tipo = x.tipo;
   openSheet(`${sheetHead(editando ? 'Editar lançamento' : 'Novo lançamento')}
+    <div id="aviso-fechado"></div>
     <form id="f">
       <div class="field"><div class="seg"><button type="button" data-t="entrada" class="${tipo === 'entrada' ? 'on' : ''}">Entrada</button><button type="button" data-t="saida" class="${tipo === 'saida' ? 'on' : ''}">Saída</button></div></div>
       <div class="grid2">
@@ -95,6 +96,15 @@ export function formCaixa(l = null) {
       ${campoComprovante('comprovante_url', x.comprovante_url)}
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
     </form>`, (el) => {
+    // aviso quando o lançamento é de um mês já fechado (não trava; a mudança fica no log)
+    const checarFechado = async (data) => {
+      const box = $('#aviso-fechado', el); if (!box || !data) return;
+      const { data: fx } = await sb.from('central_fechamentos').select('mes,fechado_em,fechado_por_nome').eq('mes', data.slice(0, 7));
+      const f = fx && fx[0];
+      box.innerHTML = f ? `<p class="resumo small"><b>Mês já fechado</b> em ${dataBR(String(f.fechado_em).slice(0, 10))}${f.fechado_por_nome ? ' por ' + esc(f.fechado_por_nome) : ''}. Dá para salvar, mas o fechamento e o PDF não mudam sozinhos; feche o mês de novo em Relatórios se precisar.</p>` : '';
+    };
+    checarFechado(x.data);
+    const campoData = el.querySelector('input[name=data]'); if (campoData) campoData.addEventListener('change', () => checarFechado(campoData.value));
     const setCats = () => { const arr = tipo === 'entrada' ? CAT_ENTRADA : CAT_SAIDA; $('#cat', el).innerHTML = opts(arr, arr.includes(x.categoria) ? x.categoria : arr[0]); };
     setCats();
     el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tipo = b.dataset.t; el.querySelectorAll('[data-t]').forEach(z => z.classList.toggle('on', z === b)); setCats(); });

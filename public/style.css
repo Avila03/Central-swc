@@ -1,8 +1,10 @@
+/* DM Sans hospedada na própria Central (subconjunto latino, licença OFL em /fonts) */
+@font-face{font-family:'DM Sans';src:url('/fonts/dmsans.woff') format('woff');font-weight:100 1000;font-style:normal;font-display:swap}
 :root{
   --base:#10351F; --deep:#0B2416; --deeper:#071a0f; --panel:#0f2d1b; --panel-2:#123622;
   --linha:rgba(176,151,50,.18); --linha-2:rgba(240,230,208,.08);
   --ouro:#B09732; --ouro-2:#cdb354; --oliva:#77753C;
-  --ivory:#F0E6D0; --mute:#A9B3A4; --erro:#d9776a; --ok:#9fc47e;
+  --ivory:#F0E6D0; --mute:#BAC4B5; --erro:#d9776a; --ok:#9fc47e;
   --serif:"Bodoni Moda",Georgia,serif; --sans:"DM Sans",system-ui,sans-serif;
   --r:14px; --side:252px;
 }
@@ -16,7 +18,7 @@ h1{font-size:30px;line-height:1.15} h2{font-size:20px} h3{font-size:16.5px}
 .mute{color:var(--mute)} .ouro{color:var(--ouro-2)} .erro{color:var(--erro)} .ok{color:var(--ok)}
 .small{font-size:12.5px} .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .hidden{display:none!important}
-.eyebrow{font-size:10.5px;letter-spacing:.26em;text-transform:uppercase;color:var(--ouro)}
+.eyebrow{font-size:10.5px;letter-spacing:.26em;text-transform:uppercase;color:var(--ouro-2)}
 
 /* ===== shell desktop ===== */
 .shell{display:grid;grid-template-columns:var(--side) 1fr;min-height:100dvh}
@@ -498,3 +500,31 @@ details.dobra[open]>summary h2::after{content:" ▴"}
 .mnav #menu-m svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6}
 .mnav #menu-m.on{color:var(--ouro-2)}
 .cupom-tag{font-size:11px;padding:2px 8px;white-space:nowrap}
+.toast-acao{margin-left:10px;background:none;border:1px solid var(--ouro);color:var(--ouro-2);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+
+/* ações no celular: principal visível, o resto no "⋯" */
+.recolhido{display:none!important}
+.mais-acoes{width:36px;height:36px;font-size:18px;line-height:1}
+.acoes{display:inline-flex;gap:6px;align-items:center;justify-content:flex-end}
+.pop{position:fixed;z-index:40;min-width:180px;background:var(--deeper);border:1px solid var(--linha-2);border-radius:12px;padding:6px;box-shadow:0 14px 40px rgba(0,0,0,.5);display:flex;flex-direction:column}
+.pop button{background:none;border:0;color:var(--ivory);font:inherit;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer}
+.pop button:hover,.pop button:focus-visible{background:rgba(176,151,50,.12)}
+.pop button.perigo{color:var(--erro)}
+@media (max-width:899px){
+  .fab.com-texto{width:auto;height:52px;border-radius:26px;padding:0 20px 0 16px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .fab.com-texto span{font-size:24px;font-weight:400;margin-top:-2px}
+  .wrap{padding-bottom:96px}
+  /* abas de Dinheiro: todas visíveis, quebrando linha */
+  .abas{flex-wrap:wrap;gap:6px;border-bottom:0;overflow:visible}
+  .abas .aba{border:1px solid var(--linha-2);border-radius:999px;padding:7px 14px;font-size:14px}
+  .abas .aba.on{border-color:var(--ouro);background:rgba(176,151,50,.14)}
+  .abas .aba.on::after{display:none}
+  .mtop .registrar-m{margin-left:6px;padding:7px 12px}
+}
+
+/* "?" de como funciona */
+.ajuda{font-weight:600}
+.ajuda.on{border-color:var(--ouro);color:var(--ouro-2)}
+.dica{margin:-8px 0 16px;padding:12px 16px;border-left:3px solid var(--ouro);background:rgba(176,151,50,.08);border-radius:0 10px 10px 0}
+.dica .dica-texto{margin:0;font-size:13.5px;color:var(--ivory);line-height:1.5}
+.dica .dica-texto+.dica-texto{margin-top:6px}

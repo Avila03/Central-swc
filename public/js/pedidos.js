@@ -1,8 +1,8 @@
 import { formCaixa } from './caixa.js';
-import { $, ATENDIMENTOS, CANAIS, STATUS, brl, dataBR, dataHoraBR, erro, esc, fmtIn, hoje, num, sb, state, toNum, toast } from './core.js';
+import { $, ATENDIMENTOS, CANAIS, STATUS, brl, dataBR, dataHoraBR, erro, esc, fmtIn, hoje, num, sb, state, toNum, toast, desfazer } from './core.js';
 import { nomeItem } from './estoque.js';
 import { renderView } from './shell.js';
-import { bindBusca, bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
+import { bindAcoes, bindBusca, bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
 
 // cupom usado em cada pedido do site (site_order_id -> { cupom, dono })
 export const cuponsSite = new Map();
@@ -42,11 +42,12 @@ export const blocoAvisos = (avisos) => !avisos.length ? '' : `
       <td><div class="t">${esc(a.cliente_nome || '—')}</div><div class="s">${esc(a.cliente_contato || '')}</div><div class="s">${esc(a.cliente_email || '')}</div>${a.cliente_cpf ? `<div class="s">CPF ${esc(a.cliente_cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))}</div>` : ''}</td>
       <td class="hide-m s" style="min-width:220px;max-width:300px">${esc(a.endereco || '—')}${a.frete != null ? `<div>Frete ${brl(a.frete)}</div>` : ''}</td>
       <td class="hide-m s" style="max-width:260px">${esc(a.itens || '')}</td><td class="r num">${brl(a.total)}</td>
-      <td class="r" style="white-space:nowrap">${avisoPago(a) ? `<button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button> ` : ''}<button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></td></tr>`;
+      <td class="r" style="white-space:nowrap"><span class="acoes">${avisoPago(a) ? `<button class="btn sm" data-aviso-ok="${a.id}">Registrar pedido</button>` : ''}<button class="btn ghost sm" data-aviso-x="${a.id}">Dispensar</button></span></td></tr>`;
     }).join('')}
     </tbody></table></div></div>`;
 
 export function bindAvisos(v, avisos) {
+  bindAcoes(v);
   v.querySelectorAll('[data-aviso-ok]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     const { data: pid, error } = await sb.rpc('central_aviso_para_pedido', { p_aviso: b.dataset.avisoOk });
@@ -62,11 +63,30 @@ export function bindAvisos(v, avisos) {
   });
 }
 
-export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pedido</th><th>Situação</th><th class="r">Total</th></tr></thead><tbody>
+// próximo passo do pedido, para mudar direto da lista
+const PROXIMO = { Aberto: 'Pago', Pago: 'Em produção', 'Em produção': 'Enviado', Enviado: 'Entregue' };
+const ROTULO_PROX = { Pago: 'Marcar pago', 'Em produção': 'Em produção', Enviado: 'Marcar enviado', Entregue: 'Entregue' };
+export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pedido</th><th>Situação</th><th class="r">Total</th><th></th></tr></thead><tbody>
   ${lista.map(p => `<tr data-pedido="${p.id}">
       <td><div class="t"><span class="ouro num">#${p.numero}</span> · ${esc(p.cliente_nome || 'Sem nome')}</div>
         <div class="s">${dataBR(p.data)} · ${esc(p.canal)}${p.origem === 'site' ? ' · <span class="ouro">site</span>' : ''}${cupomDe(p) ? ' · ' + tagCupom(cupomDe(p).cupom) : ''}${p.atendimento && p.atendimento !== 'A definir' ? ' · ' + esc(p.atendimento) : p.origem === 'site' ? ' · <span class="erro">atendimento a definir</span>' : ''}</div></td>
-      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td></tr>`).join('')}</tbody></table></div>`;
+      <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td>
+      <td class="r" style="width:1%;white-space:nowrap">${PROXIMO[p.status] ? `<button class="btn ghost sm" data-prox="${p.id}" data-de="${esc(p.status)}">${ROTULO_PROX[PROXIMO[p.status]]}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+
+// muda o status direto da lista, com Desfazer
+export function bindProximoStatus(raiz) {
+  raiz.querySelectorAll('[data-prox]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation(); b.disabled = true;
+    const de = b.dataset.de, para = PROXIMO[de];
+    const { error } = await sb.from('central_pedidos').update({ status: para }).eq('id', b.dataset.prox);
+    if (error) { b.disabled = false; return erro(error); }
+    renderView();
+    toast(`Pedido marcado como ${para.toLowerCase()}`, 0, desfazer(async () => {
+      const r = await sb.from('central_pedidos').update({ status: de }).eq('id', b.dataset.prox);
+      if (r.error) return erro(r.error); toast('Desfeito'); renderView();
+    }));
+  });
+}
 
 export const pedidosPag = { limite: 100 };
 export async function viewPedidos(v) {
@@ -97,6 +117,7 @@ export async function viewPedidos(v) {
   const mais = $('#mais-ped'); if (mais) mais.onclick = () => { pedidosPag.limite += 100; viewPedidos(v); };
   v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.filtros.pedidos = b.dataset.f; viewPedidos(v); });
   v.querySelectorAll('[data-pedido]').forEach(r => r.onclick = () => formPedido(r.dataset.pedido));
+  bindProximoStatus(v);
   $('#novo').onclick = () => formPedido();
   fab(() => formPedido());
 }

@@ -10,7 +10,7 @@ import { $, erro, esc, state } from './core.js';
 import { viewConta, viewEquipe, viewLog } from './equipe.js';
 import { viewCupons } from './cupons.js';
 import { viewEstoque } from './estoque.js';
-import { viewInicio } from './inicio.js';
+import { viewInicio, abrirRegistrar } from './inicio.js';
 import { carregarAvisos, viewPedidos } from './pedidos.js';
 import { viewRelatorios } from './relatorios.js';
 import { gravarRota, irPara, reabrirDaRota, rotaState } from './rotas.js';
@@ -43,14 +43,14 @@ export function render() {
         <div class="e">${esc(state.user.email)}</div></div>
     </aside>
     <div>
-      <header class="mtop"><div class="b">${LET()}</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div><button class="iconbtn" id="busca-m" aria-label="Buscar">${ICON.busca}</button><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
+      <header class="mtop"><div class="b">${LET()}</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div><button class="iconbtn" id="busca-m" aria-label="Buscar">${ICON.busca}</button><button class="btn sm registrar-m" id="registrar-m">+ Registrar</button></header>
       <main class="main"><div class="wrap" id="view" aria-busy="true">${esqueleto(tab)}</div></main>
     </div>
   </div>
   <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}
     <button id="menu-m" class="${NO_MENU_MOBILE().some(([k]) => k === ativo) ? 'on' : ''}">${ICON.mais}Menu</button></nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => irPara(b.dataset.tab === 'dinheiro' ? 'caixa' : b.dataset.tab));
-  $('#recarregar-m').onclick = () => renderView();
+  $('#registrar-m').onclick = abrirRegistrar;
   $('#abrir-busca').onclick = abrirBusca; $('#busca-m').onclick = abrirBusca;
   $('#menu-m').onclick = menuMobile;
   iniciarTempoReal(); pintarStatus();

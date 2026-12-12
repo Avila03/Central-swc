@@ -52,10 +52,21 @@ http.createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) {
       let body = ""; for await (const c of req) body += c; body = body ? JSON.parse(body) : {};
       if (url.pathname === "/api/auth/sessao") return out(200, { data: { user } });
+      if (url.pathname === "/api/auth/sessoes") return out(200, { data: { sessoes: [{ atual: true, aparelho: "Mac · Chrome", criado_em: new Date().toISOString(), expira_em: new Date(Date.now() + 30 * 864e5).toISOString() }, { atual: false, aparelho: "iPhone · Safari", criado_em: new Date().toISOString(), expira_em: new Date(Date.now() + 20 * 864e5).toISOString() }] } });
       if (url.pathname === "/api/rev") return out(200, { data: { rev } });
       if (url.pathname === "/api/arquivos" && req.method === "POST") { const id = require("crypto").randomUUID(); arqs.set(id, body); return out(200, { data: { id, url: "/api/arquivos/" + id } }); }
       const a = url.pathname.match(/^\/api\/arquivos\/(.+)$/);
       if (a) { const f = arqs.get(a[1]); if (!f) return out(404, {}); res.writeHead(200, { "Content-Type": f.tipo }); return res.end(Buffer.from(String(f.base64).replace(/^data:[^,]+,/, ""), "base64")); }
+      if (url.pathname === "/api/lote") {
+        const lst = [];
+        for (const it of body.itens || []) {
+          try {
+            if (it.rpc) { lst.push({ data: extra[it.rpc] ? extra[it.rpc](it.body || {}) : await rpc.chamar({ cx: db, user }, it.rpc, it.body || {}) }); }
+            else lst.push({ data: await dados.executar({ cx: db, user }, it.body) });
+          } catch (e) { lst.push({ error: { message: e.message } }); }
+        }
+        return out(200, { data: lst });
+      }
       if (url.pathname === "/api/q") { const ctx = { cx: db, user }; const d = await dados.executar(ctx, body); if (ctx.mudou) rev++; return out(200, { data: d }); }
       const m = url.pathname.match(/^\/api\/rpc\/(\w+)$/);
       if (m) { if (extra[m[1]]) return out(200, { data: extra[m[1]](body) }); const ctx = { cx: db, user }; const d = await rpc.chamar(ctx, m[1], body); rev++; return out(200, { data: d ?? null }); }

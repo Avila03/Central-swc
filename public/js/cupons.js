@@ -80,7 +80,7 @@ export async function viewCupons(v) {
         <td class="r num hide-m">${brl(r.vendido)}</td><td class="r num hide-m">${c.comissao_tipo === 'nenhuma' ? '—' : brl(r.gerada)}</td>
         <td class="r num ${r.aPagar > 0 ? 'erro' : ''}">${c.comissao_tipo === 'nenhuma' && !r.pagamentos.length ? '—' : brl(r.aPagar)}</td></tr>`).join('')}
       </tbody></table></div>` : '<div class="empty">Nenhum cupom ainda. Crie o primeiro e mande o link do site com o cupom para quem vai divulgar.</div>'}</div>
-    <p class="small mute">Cupom é só do site: o cliente digita o código no checkout ou entra pelo link <b>swampchill.com.br/?cupom=CÓDIGO</b>. A comissão nasce quando o pedido é pago (peças depois do desconto, sem frete); se o pedido for reembolsado depois de a comissão ser paga, o valor volta como crédito no próximo pagamento.</p>`;
+    <p class="dica-texto">Cupom é só do site: o cliente digita o código no checkout ou entra pelo link <b>swampchill.com.br/?cupom=CÓDIGO</b>. A comissão nasce quando o pedido é pago (peças depois do desconto, sem frete); se o pedido for reembolsado depois de a comissão ser paga, o valor volta como crédito no próximo pagamento.</p>`;
   bindHead(v);
   v.querySelectorAll('[data-mes]').forEach(b => b.onclick = () => { cupomState.mes = b.dataset.mes; viewCupons(v); });
   v.querySelectorAll('[data-cupom]').forEach(r => r.onclick = () => detalheCupom(cupons.find(x => x.id === r.dataset.cupom)));

@@ -93,10 +93,71 @@ export function pageHead(eyebrow, title, actions = '') {
   return `<div class="pagehead"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1></div><div class="acts">${actions}<button class="iconbtn hide-m" data-reload title="Atualizar">↻</button></div></div>`;
 }
 
-export function bindHead(v) { v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView()); gravarRota(); }
+const celular = () => matchMedia('(max-width: 899px)').matches;
 
+// menu pequeno "⋯" com ações; cada item chama o clique do botão original
+export function abrirPop(ancora, itens) {
+  fecharPop();
+  const pop = document.createElement('div'); pop.className = 'pop'; pop.setAttribute('role', 'menu');
+  itens.forEach(it => { const b = document.createElement('button'); b.textContent = it.rotulo; if (it.perigo) b.className = 'perigo';
+    b.onclick = (e) => { e.stopPropagation(); fecharPop(); it.fn(); }; pop.appendChild(b); });
+  document.body.appendChild(pop);
+  const r = ancora.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
+  pop.style.top = (r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  setTimeout(() => document.addEventListener('click', fecharPop, { once: true }), 0);
+}
+export function fecharPop() { document.querySelectorAll('.pop').forEach(p => p.remove()); }
+window.addEventListener('scroll', fecharPop, true);
+
+// no celular, várias ações viram uma principal + "⋯"
+function recolher(caixa, manter) {
+  if (!celular() || caixa.dataset.recolhido) return;
+  const sec = [...caixa.querySelectorAll(':scope > button, :scope > a.btn')].filter(b => !manter(b) && b.offsetParent !== null);
+  if (sec.length < 2) return;
+  caixa.dataset.recolhido = '1';
+  sec.forEach(b => b.classList.add('recolhido'));
+  const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'iconbtn mais-acoes'; mais.setAttribute('aria-label', 'Mais ações'); mais.textContent = '⋯';
+  mais.onclick = (e) => { e.stopPropagation(); abrirPop(mais, sec.map(b => ({ rotulo: b.textContent.trim(), perigo: b.classList.contains('danger'), fn: () => b.click() }))); };
+  caixa.appendChild(mais);
+}
+// linhas de tabela com vários botões: a primeira ação fica visível, as outras no "⋯"
+export function bindAcoes(raiz) {
+  if (!celular()) return;
+  raiz.querySelectorAll('.acoes').forEach(c => {
+    if (c.dataset.recolhido) return;
+    const bs = [...c.querySelectorAll(':scope > button')];
+    if (bs.length < 2) return;
+    c.dataset.recolhido = '1';
+    bs.slice(1).forEach(b => b.classList.add('recolhido'));
+    const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'iconbtn mais-acoes'; mais.setAttribute('aria-label', 'Mais ações'); mais.textContent = '⋯';
+    mais.onclick = (e) => { e.stopPropagation(); abrirPop(mais, bs.slice(1).map(b => ({ rotulo: b.textContent.trim(), perigo: b.classList.contains('danger'), fn: () => b.click() }))); };
+    c.appendChild(mais);
+  });
+}
+
+export function bindHead(v) {
+  v.querySelectorAll('[data-reload]').forEach(b => b.onclick = () => renderView());
+  // texto de "como funciona" sai do rodapé e vira um "?" no título
+  const dicas = [...v.querySelectorAll('.dica-texto')], acts = v.querySelector('.pagehead .acts');
+  if (dicas.length && acts && !acts.querySelector('.ajuda')) {
+    const box = document.createElement('div'); box.className = 'dica'; box.hidden = true;
+    dicas.forEach(d => box.appendChild(d));
+    v.querySelector('.pagehead').after(box);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'iconbtn ajuda'; b.title = 'Como funciona'; b.setAttribute('aria-label', 'Como funciona'); b.textContent = '?';
+    b.onclick = () => { box.hidden = !box.hidden; b.classList.toggle('on', !box.hidden); };
+    acts.prepend(b);
+  }
+  v.querySelectorAll('.pagehead .acts').forEach(a => recolher(a, b => b.classList.contains('primary') || b.hasAttribute('data-reload') || b.classList.contains('registrar') || b.classList.contains('ajuda')));
+  gravarRota();
+}
+
+// botão flutuante do celular, com o nome da ação principal da tela (ex.: "+ Gasto")
 export function fab(onClick) {
-  const b = document.createElement('button'); b.className = 'fab'; b.textContent = '+'; b.setAttribute('aria-label', 'Adicionar');
+  const prim = $('#view .pagehead .acts .btn.primary');
+  const rot = prim ? prim.textContent.trim().replace(/^\+\s*/, '') : '';
+  const b = document.createElement('button'); b.className = 'fab' + (rot ? ' com-texto' : ''); b.setAttribute('aria-label', rot || 'Adicionar');
+  b.innerHTML = rot ? `<span>+</span>${esc(rot)}` : '+';
   b.onclick = onClick; $('#view').appendChild(b);
 }
 

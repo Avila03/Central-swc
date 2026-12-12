@@ -1,3 +1,4 @@
+import { lerCalc } from './calculadora.js';
 import { importarCatalogo } from './catalogo.js';
 import { $, CATEGORIAS_ITEM, brl, dataBR, erro, esc, fmtIn, hoje, num, sb, state, toNum, toast } from './core.js';
 import { renderView } from './shell.js';
@@ -142,7 +143,21 @@ function blocoFicha(ficha, precos) {
     <div class="tbl-wrap"><table class="tbl"><tbody>${comp.map(c => `<tr style="cursor:default"><td>${esc(c.d)}</td><td class="r num">${brl(c.v)}</td></tr>`).join('')}
       <tr style="cursor:default"><td><b>Custo por peça</b></td><td class="r num"><b class="ouro">${brl(ficha.total)}</b></td></tr>
       ${sobra != null ? `<tr style="cursor:default"><td class="mute">Vendendo a ${brl(preco)}, sobra</td><td class="r num ${sobra < 0 ? 'erro' : 'ok'}">${brl(sobra)} · ${num(preco ? sobra / preco * 100 : 0)}%</td></tr>` : ''}
+      ${simulacao(Number(ficha.total), preco)}
     </tbody></table></div></div>`;
+}
+
+// simulação de preço com as taxas salvas na Calculadora (Mercado Pago e Gubo) e a margem desejada
+function simulacao(custo, preco) {
+  const c = lerCalc(), mp = (toNum(c.mp) || 0) / 100, g = (toNum(c.gubo) || 0) / 100, m = (toNum(c.margem) || 0) / 100;
+  const linhas = [];
+  if (preco != null && (mp || g)) {
+    const liq = preco - custo - preco * (mp + g);
+    linhas.push(`<tr style="cursor:default"><td class="mute">Depois das taxas (${num((mp + g) * 100)}%)</td><td class="r num ${liq < 0 ? 'erro' : 'ok'}">${brl(liq)} · ${num(preco ? liq / preco * 100 : 0)}%</td></tr>`);
+  }
+  const div = 1 - mp - g - m;
+  if (div > 0 && custo > 0) linhas.push(`<tr style="cursor:default"><td class="mute">Preço para ${num(m * 100)}% de margem${mp || g ? ' com taxas' : ''}</td><td class="r num">${brl(Math.ceil(custo / div) - 0.1)}</td></tr>`);
+  return linhas.join('') + (linhas.length ? '' : '') + `<tr style="cursor:default"><td colspan="2" class="small mute">Taxas e margem vêm da Calculadora.</td></tr>`;
 }
 
 async function formFicha(m, ficha) {

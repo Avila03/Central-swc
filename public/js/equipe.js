@@ -1,28 +1,50 @@
-import { $, brl, dataHoraBR, erro, esc, num, sb, state, toast } from './core.js';
+import { $, brl, dataBR, dataHoraBR, erro, esc, num, sb, state, toast } from './core.js';
+import { listarSessoes, sairDosOutros } from './api.js';
 import { nomeItem } from './estoque.js';
 import { irPara } from './rotas.js';
 import { render } from './shell.js';
 import { NOTION } from './shell.js';
 import { ICON, bindHead, confirmar, formData, pageHead } from './ui.js';
+import { formSociedade } from './socios.js';
 
 export async function viewConta(v) {
+  const { data: ses } = await listarSessoes();
+  const lista = ses?.sessoes || [];
   v.innerHTML = `${pageHead('Acesso', 'Minha conta')}
     <div class="cols"><div class="box"><div class="box-head"><h2>Trocar senha</h2></div><div style="padding:18px">
-      <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="6" required autocomplete="new-password"></div><button class="btn">Salvar nova senha</button></form></div></div>
-      <div class="box"><div class="box-head"><h2>Sessão</h2></div><div style="padding:18px"><p class="mute" style="margin-top:0">${esc(state.user.email)}</p><button class="btn danger" id="sair">Sair</button></div></div></div>`;
+      <form id="f"><div class="field"><label>Nova senha</label><input name="s" type="password" minlength="8" required autocomplete="new-password" placeholder="mínimo 8 caracteres"></div>
+      <button class="btn">Salvar nova senha</button><p class="small mute">Trocar a senha desconecta os outros aparelhos.</p></form></div></div>
+      <div class="box"><div class="box-head"><h2>Aparelhos conectados</h2><span class="small mute">${esc(state.user.email)}</span></div>
+        <div class="tbl-wrap"><table class="tbl"><tbody>${lista.map(x => `<tr style="cursor:default"><td><div class="t">${esc(x.aparelho || 'Aparelho')}${x.atual ? ' <span class="pill ok">este</span>' : ''}</div>
+          <div class="s">entrou ${dataHoraBR(x.criado_em)} · vale até ${dataBR(String(x.expira_em).slice(0, 10))}</div></td></tr>`).join('') || '<tr><td class="mute">—</td></tr>'}</tbody></table></div>
+        <div style="padding:14px 18px;display:flex;gap:10px;flex-wrap:wrap">${lista.length > 1 ? '<button class="btn ghost" id="outros">Sair de todos os outros</button>' : ''}<button class="btn danger" id="sair">Sair deste aparelho</button></div></div></div>`;
   bindHead(v);
-  $('#f').onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.s.value }); if (error) return erro(error); e.target.reset(); toast('Senha alterada'); };
+  $('#f').onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.s.value }); if (error) return erro(error); e.target.reset(); toast('Senha alterada'); viewConta(v); };
   $('#sair').onclick = () => sb.auth.signOut();
+  const o = $('#outros');
+  if (o) o.onclick = async () => {
+    if (!await confirmar(`Desconectar os outros ${lista.length - 1} aparelho(s)? Eles vão precisar entrar de novo.`, { ok: 'Desconectar' })) return;
+    const { error } = await sairDosOutros(); if (error) return erro(error);
+    toast('Outros aparelhos desconectados'); viewConta(v);
+  };
 }
 
 export async function viewEquipe(v) {
   const dono = state.membro.papel === 'dono';
-  const [m, c] = await Promise.all([
+  const [m, c, sc] = await Promise.all([
     sb.from('central_membros').select('*').order('criado_em'),
     dono ? sb.from('central_convites').select('*').order('criado_em') : Promise.resolve({ data: [] }),
+    sb.from('central_socios').select('*').order('participacao', { ascending: false }).order('nome'),
   ]);
-  if (m.error) throw m.error;
-  v.innerHTML = `${pageHead('Acessos ao painel', 'Equipe')}
+  if (m.error) throw m.error; if (sc.error) throw sc.error;
+  const contaDe = (s) => m.data.find(x => x.user_id === s.user_id);
+  v.innerHTML = `${pageHead('Sociedade e acessos ao painel', 'Equipe')}
+    <div class="box"><div class="box-head"><h2>Sociedade</h2>${dono ? '<button class="btn ghost sm" id="soc">Editar % e contas</button>' : ''}</div>
+      <table class="tbl"><thead><tr><th>Sócio</th><th class="r">Participação</th><th>Conta no painel</th></tr></thead><tbody>
+      ${sc.data.map(s => { const ct = contaDe(s); return `<tr style="cursor:default"><td class="t">${esc(s.nome)}</td><td class="r num">${num(s.participacao)}%</td>
+        <td>${ct ? `<span class="pill ok">${esc(ct.email)}</span>` : '<span class="pill">sem conta ligada</span>'}</td></tr>`; }).join('')}
+      </tbody></table>
+      <p class="small mute" style="padding:0 18px 14px">A participação é usada na divisão de compras pagas do bolso. Cada sócio precisa estar ligado à própria conta para confirmar o que recebe.</p></div>
     <div class="cols">
       <div>
         <div class="box"><div class="box-head"><h2>Membros</h2></div>
@@ -41,6 +63,7 @@ export async function viewEquipe(v) {
     </div>`;
   bindHead(v);
   if (!dono) return;
+  $('#soc').onclick = () => formSociedade(sc.data);
   $('#f').onsubmit = async (e) => {
     e.preventDefault(); const d = formData(e.target);
     const { error } = await sb.from('central_convites').insert({ nome: d.nome.trim(), email: d.email.trim().toLowerCase(), papel: 'socio' });

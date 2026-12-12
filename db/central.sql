@@ -381,3 +381,57 @@ CREATE TABLE IF NOT EXISTS central_comissoes (
   CONSTRAINT central_comissoes_cupom_fk FOREIGN KEY (cupom_id) REFERENCES central_cupons(id) ON DELETE CASCADE,
   CONSTRAINT central_comissoes_caixa_fk FOREIGN KEY (caixa_id) REFERENCES central_caixa(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Trocas e devoluções de pedidos: peça que volta, peça que sai, frete extra e reembolso (com os lançamentos gerados).
+CREATE TABLE IF NOT EXISTS central_trocas (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  pedido_id CHAR(36) NOT NULL,
+  data DATE NOT NULL,
+  tipo VARCHAR(12) NOT NULL,
+  motivo VARCHAR(300) NULL,
+  volta_descricao VARCHAR(300) NULL,
+  volta_item_id CHAR(36) NULL,
+  volta_qtd INT NOT NULL DEFAULT 1,
+  volta_estoque TINYINT(1) NOT NULL DEFAULT 1,
+  sai_item_id CHAR(36) NULL,
+  sai_qtd INT NOT NULL DEFAULT 0,
+  frete_custo DECIMAL(12,2) NOT NULL DEFAULT 0,
+  reembolso DECIMAL(12,2) NOT NULL DEFAULT 0,
+  mov_volta_id CHAR(36) NULL,
+  mov_sai_id CHAR(36) NULL,
+  caixa_frete_id CHAR(36) NULL,
+  caixa_reembolso_id CHAR(36) NULL,
+  obs TEXT NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY central_trocas_pedido_idx (pedido_id),
+  CONSTRAINT central_trocas_tipo_chk CHECK (tipo IN ('Troca','Devolução')),
+  CONSTRAINT central_trocas_pedido_fk FOREIGN KEY (pedido_id) REFERENCES central_pedidos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Itens do "Precisa de você" marcados como resolvidos (ate NULL) ou adiados até uma data.
+CREATE TABLE IF NOT EXISTS central_adiados (
+  chave VARCHAR(64) NOT NULL PRIMARY KEY,
+  ate DATE NULL,
+  por_nome VARCHAR(200) NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Configurações internas (chaves das notificações, marcadores das rotinas).
+CREATE TABLE IF NOT EXISTS central_config (
+  chave VARCHAR(60) NOT NULL PRIMARY KEY,
+  valor TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Aparelhos inscritos para receber notificações.
+CREATE TABLE IF NOT EXISTS central_push (
+  id CHAR(64) NOT NULL PRIMARY KEY,
+  endpoint VARCHAR(1000) NOT NULL,
+  p256dh VARCHAR(120) NOT NULL,
+  auth VARCHAR(40) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  aparelho VARCHAR(80) NULL,
+  falhas INT NOT NULL DEFAULT 0,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY central_push_user (user_id),
+  CONSTRAINT central_push_user_fk FOREIGN KEY (user_id) REFERENCES central_usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -52,7 +52,7 @@ export function bindAvisos(v, avisos) {
     b.disabled = true;
     const { data: pid, error } = await sb.rpc('central_aviso_para_pedido', { p_aviso: b.dataset.avisoOk });
     if (error) { b.disabled = false; return erro(error); }
-    toast('Pedido registrado. Defina o atendimento.'); await renderView(); formPedido(pid);
+    toast('Pedido registrado e recebimento lançado no caixa. Defina o atendimento.', 4000); await renderView(); formPedido(pid);
   });
   v.querySelectorAll('[data-aviso-x]').forEach(b => b.onclick = async () => {
     const a = avisos.find(x => x.id === b.dataset.avisoX);
@@ -63,21 +63,81 @@ export function bindAvisos(v, avisos) {
   });
 }
 
+// ---------- envio ----------
+export const TRANSPORTADORAS = ['Correios PAC', 'Correios SEDEX', 'Correios Mini Envios', 'Jadlog', 'Loggi', 'J&T', 'Motoboy', 'Retirada em mãos', 'Outra'];
+const soDigitos = (t) => String(t || '').replace(/\D/g, '');
+// número de WhatsApp a partir do contato do cliente (com DDI 55 quando faltar)
+export function whatsDe(contato) {
+  const d = soDigitos(contato);
+  if (d.length < 10 || d.length > 13) return null;
+  return d.length <= 11 ? '55' + d : d;
+}
+export function mensagemEnvio(p) {
+  const nome = (p.cliente_nome || '').split(' ')[0];
+  const linhas = [
+    `Oi${nome ? ' ' + nome : ''}! Seu pedido #${p.numero} da Swamp Chill já está a caminho.`,
+    p.transportadora ? `Envio: ${p.transportadora}` : '',
+    p.rastreio ? `Código de rastreio: ${p.rastreio}` : '',
+    p.prazo_entrega ? `Previsão de entrega: ${dataBR(p.prazo_entrega)}` : '',
+    'Qualquer coisa, é só chamar por aqui.',
+  ];
+  return linhas.filter(Boolean).join('\n');
+}
+const blocoEnvioHTML = (p) => `
+  <div class="grid2" style="grid-template-columns:1.2fr 1.2fr 1fr">
+    <div class="field"><label>Envio</label><select name="transportadora"><option value="">—</option>${opts(TRANSPORTADORAS, p.transportadora)}</select></div>
+    <div class="field"><label>Código de rastreio</label><input name="rastreio" value="${esc(p.rastreio || '')}" placeholder="Ex.: AB123456789BR" autocapitalize="characters"></div>
+    <div class="field"><label>Previsão de entrega</label><input name="prazo_entrega" type="date" value="${p.prazo_entrega || ''}"></div>
+  </div>`;
+function bindMensagem(el, pegar) {
+  const cp = el.querySelector('[data-msg-copiar]'), wa = el.querySelector('[data-msg-wa]');
+  if (cp) cp.onclick = async () => { const t = mensagemEnvio(pegar()); try { await navigator.clipboard.writeText(t); toast('Mensagem copiada'); } catch { toast(t, 8000); } };
+  if (wa) wa.onclick = () => { const p = pegar(), n = whatsDe(p.cliente_contato); if (!n) return toast('O contato do cliente não parece um telefone'); window.open(`https://wa.me/${n}?text=${encodeURIComponent(mensagemEnvio(p))}`, '_blank', 'noopener'); };
+}
+
+// "Marcar enviado": pede envio e rastreio antes de mudar o status
+export function formEnvio(p, aoSalvar) {
+  openSheet(`${sheetHead('Marcar enviado', `Pedido #${p.numero}${p.cliente_nome ? ' · ' + p.cliente_nome : ''}`)}
+    <form id="f">${blocoEnvioHTML(p)}
+      <div class="actions"><button type="button" class="btn ghost" data-msg-copiar>Copiar mensagem</button>${whatsDe(p.cliente_contato) ? '<button type="button" class="btn ghost" data-msg-wa>WhatsApp</button>' : ''}<button class="btn" type="submit">Marcar enviado</button></div>
+    </form>`, (el) => {
+    const f = $('#f', el);
+    const atual = () => ({ ...p, transportadora: f.transportadora.value || null, rastreio: f.rastreio.value.trim().toUpperCase() || null, prazo_entrega: f.prazo_entrega.value || null });
+    bindMensagem(el, atual);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const a = atual(), de = p.status;
+      const { error } = await sb.from('central_pedidos').update({ status: 'Enviado', transportadora: a.transportadora, rastreio: a.rastreio, prazo_entrega: a.prazo_entrega, enviado_em: p.enviado_em || hoje() }).eq('id', p.id);
+      if (error) return erro(error);
+      closeSheet(); renderView(); aoSalvar && aoSalvar();
+      toast('Pedido marcado como enviado', 0, desfazer(async () => {
+        const r = await sb.from('central_pedidos').update({ status: de }).eq('id', p.id); if (r.error) return erro(r.error); toast('Desfeito'); renderView();
+      }));
+    };
+  });
+}
+
 // próximo passo do pedido, para mudar direto da lista
 const PROXIMO = { Aberto: 'Pago', Pago: 'Em produção', 'Em produção': 'Enviado', Enviado: 'Entregue' };
 const ROTULO_PROX = { Pago: 'Marcar pago', 'Em produção': 'Em produção', Enviado: 'Marcar enviado', Entregue: 'Entregue' };
 export const tabelaPedidos = (lista) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pedido</th><th>Situação</th><th class="r">Total</th><th></th></tr></thead><tbody>
   ${lista.map(p => `<tr data-pedido="${p.id}">
       <td><div class="t"><span class="ouro num">#${p.numero}</span> · ${esc(p.cliente_nome || 'Sem nome')}</div>
-        <div class="s">${dataBR(p.data)} · ${esc(p.canal)}${p.origem === 'site' ? ' · <span class="ouro">site</span>' : ''}${cupomDe(p) ? ' · ' + tagCupom(cupomDe(p).cupom) : ''}${p.atendimento && p.atendimento !== 'A definir' ? ' · ' + esc(p.atendimento) : p.origem === 'site' ? ' · <span class="erro">atendimento a definir</span>' : ''}</div></td>
+        <div class="s">${dataBR(p.data)} · ${esc(p.canal)}${p.origem === 'site' ? ' · <span class="ouro">site</span>' : ''}${cupomDe(p) ? ' · ' + tagCupom(cupomDe(p).cupom) : ''}${p.atendimento && p.atendimento !== 'A definir' ? ' · ' + esc(p.atendimento) : p.origem === 'site' ? ' · <span class="erro">atendimento a definir</span>' : ''}${p.status === 'Enviado' && p.prazo_entrega ? ` · <span class="${p.prazo_entrega < hoje() ? 'erro' : ''}">chega ${dataBR(p.prazo_entrega)}${p.prazo_entrega < hoje() ? ' (atrasado?)' : ''}</span>` : ''}</div></td>
       <td>${pillStatus(p.status)}</td><td class="r num">${brl(totalPedido(p))}</td>
       <td class="r" style="width:1%;white-space:nowrap">${PROXIMO[p.status] ? `<button class="btn ghost sm" data-prox="${p.id}" data-de="${esc(p.status)}">${ROTULO_PROX[PROXIMO[p.status]]}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 
 // muda o status direto da lista, com Desfazer
 export function bindProximoStatus(raiz) {
   raiz.querySelectorAll('[data-prox]').forEach(b => b.onclick = async (e) => {
-    e.stopPropagation(); b.disabled = true;
+    e.stopPropagation();
     const de = b.dataset.de, para = PROXIMO[de];
+    if (para === 'Enviado') {
+      const { data: p, error: er } = await sb.from('central_pedidos').select('*').eq('id', b.dataset.prox).single();
+      if (er) return erro(er);
+      return formEnvio(p);
+    }
+    b.disabled = true;
     const { error } = await sb.from('central_pedidos').update({ status: para }).eq('id', b.dataset.prox);
     if (error) { b.disabled = false; return erro(error); }
     renderView();
@@ -127,9 +187,10 @@ export const totalPedido = (p) => (p.central_pedido_itens || []).reduce((s, x) =
 export const pillStatus = (s) => `<span class="pill ${s === 'Entregue' ? 'ok' : s === 'Cancelado' ? 'erro' : s === 'Aberto' ? '' : 'ouro'}">${esc(s)}</span>`;
 
 export async function formPedido(id = null) {
-  const [ri, rp] = await Promise.all([
+  const [ri, rp, rt] = await Promise.all([
     sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,preco_venda,custo_unitario,categoria').order('nome').order('cor').order('tamanho'),
     id ? sb.from('central_pedidos').select('*, central_pedido_itens(*)').eq('id', id).single() : Promise.resolve({ data: null }),
+    id ? sb.from('central_trocas').select('*').eq('pedido_id', id).order('data') : Promise.resolve({ data: [] }),
   ]);
   if (ri.error) return erro(ri.error); if (rp.error) return erro(rp.error);
   const itens = ri.data, p = rp.data || { canal: 'Instagram', status: 'Aberto', data: hoje(), frete: 0, desconto: 0, central_pedido_itens: [] };
@@ -174,12 +235,21 @@ export async function formPedido(id = null) {
       </div>
       <div class="total"><span>Total</span><span id="tot">R$ 0,00</span></div>
       <div class="small" id="lucro" style="text-align:right;margin-top:4px"></div>
+      <details class="envio-box" ${p.rastreio || p.transportadora || ['Enviado', 'Entregue'].includes(p.status) ? 'open' : ''}><summary>Envio e rastreio${p.rastreio ? ' · ' + esc(p.rastreio) : ''}</summary>
+        ${blocoEnvioHTML(p)}
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" data-msg-copiar>Copiar mensagem pro cliente</button><button type="button" class="btn ghost sm" data-msg-wa>Mandar no WhatsApp</button></div>
+      </details>
       <div class="field" style="margin-top:12px"><label>Observações</label><textarea name="obs">${esc(p.obs)}</textarea></div>
       <p class="small mute">Peças ligadas a um item do estoque dão baixa automática. Cancelar o pedido devolve ao estoque.</p>
       <div class="actions">${id ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
       ${id ? '<button type="button" class="btn ghost block" id="caixa" style="margin-top:10px">Lançar recebimento no caixa</button>' : ''}
+      ${id ? `<div class="trocas">${(rt.data || []).map(t => `<div class="troca"><div><b>${esc(t.tipo)}</b> · ${dataBR(t.data)}${t.motivo ? ' · ' + esc(t.motivo) : ''}
+          <div class="small mute">${[t.volta_item_id ? `voltou ${t.volta_qtd} peça(s)${Number(t.volta_estoque) ? ' ao estoque' : ' (sem voltar ao estoque)'}` : (t.volta_descricao ? 'voltou: ' + esc(t.volta_descricao) : ''), t.sai_qtd ? `saiu ${t.sai_qtd} peça(s) nova(s)` : '', Number(t.frete_custo) ? 'frete ' + brl(t.frete_custo) : '', Number(t.reembolso) ? 'reembolso ' + brl(t.reembolso) : ''].filter(Boolean).join(' · ')}</div></div>
+          <button type="button" class="btn ghost sm" data-troca-x="${t.id}">Desfazer</button></div>`).join('')}
+        <button type="button" class="btn ghost block" id="troca" style="margin-top:10px">Troca / devolução</button></div>` : ''}
     </form>`, (el) => {
     const box = $('#linhas', el);
+    bindMensagem(el, () => { const f = $('#f', el); return { ...p, numero: p.numero ?? '', cliente_nome: f.cliente_nome.value, cliente_contato: f.cliente_contato.value, transportadora: f.transportadora.value || null, rastreio: f.rastreio.value.trim().toUpperCase() || null, prazo_entrega: f.prazo_entrega.value || null }; });
     const ler = () => { linhas = [...box.querySelectorAll('.oi')].map(r => ({ id: r.dataset.id || null, item_id: r.querySelector('[data-c=item_id]').value, descricao: r.querySelector('[data-c=descricao]').value, quantidade: r.querySelector('[data-c=quantidade]').value, preco_unit: r.querySelector('[data-c=preco_unit]').value })); };
     const calc = () => {
       ler(); const f = $('#f', el);
@@ -209,6 +279,12 @@ export async function formPedido(id = null) {
     $('#f', el).frete.oninput = calc; $('#f', el).desconto.oninput = calc;
     $('#add', el).onclick = () => { ler(); linhas.push({ item_id: '', descricao: '', quantidade: 1, preco_unit: '' }); box.innerHTML = linhas.map(linhaHTML).join(''); bind(); };
 
+    const bt = $('#troca', el); if (bt) bt.onclick = () => formTroca(p, itens);
+    el.querySelectorAll('[data-troca-x]').forEach(b => b.onclick = async () => {
+      if (!await confirmar('Desfazer esta troca/devolução? O que ela lançou no estoque e no caixa é apagado.', { ok: 'Desfazer', perigo: true })) return;
+      const { error } = await sb.rpc('central_excluir_troca', { p_id: b.dataset.trocaX }); if (error) return erro(error);
+      toast('Troca desfeita'); renderView(); formPedido(id);
+    });
     $('#f', el).onsubmit = async (e) => {
       e.preventDefault(); ler();
       const d = formData(e.target);
@@ -218,7 +294,9 @@ export async function formPedido(id = null) {
       }).filter(l => l.descricao && l.quantidade > 0);
       if (!validas.length) return toast('Adicione pelo menos uma peça');
       const reg = { data: d.data, canal: d.canal, status: d.status, atendimento: d.atendimento, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
-        frete: toNum(d.frete) ?? 0, desconto: toNum(d.desconto) ?? 0, obs: d.obs.trim() || null };
+        frete: toNum(d.frete) ?? 0, desconto: toNum(d.desconto) ?? 0, obs: d.obs.trim() || null,
+        transportadora: d.transportadora || null, rastreio: d.rastreio.trim().toUpperCase() || null, prazo_entrega: d.prazo_entrega || null,
+        enviado_em: d.status === 'Enviado' || d.status === 'Entregue' ? (p.enviado_em || hoje()) : (p.enviado_em || null) };
       const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
       try {
         let pid = id;
@@ -267,4 +345,49 @@ export async function lancarRecebimento(pid) {
   if (error) return erro(error);
   if (p.central_caixa?.length && !await confirmar('Esse pedido já tem lançamento no caixa. Lançar outro mesmo assim?')) return;
   formCaixa({ tipo: 'entrada', valor: totalPedido(p), categoria: 'Venda', descricao: `Pedido #${p.numero}${p.cliente_nome ? ' · ' + p.cliente_nome : ''}`, pedido_id: p.id, data: hoje() });
+}
+
+// troca ou devolução de um pedido
+function formTroca(p, itens) {
+  const pecas = (p.central_pedido_itens || []);
+  const optEst = (sel) => `<option value="">— peça fora do estoque —</option>` + itens.map(i => `<option value="${i.id}" ${i.id === sel ? 'selected' : ''}>${esc(nomeItem(i))} (${num(i.quantidade)})</option>`).join('');
+  const primeira = pecas.find(x => x.item_id);
+  let tipo = 'Troca';
+  openSheet(`${sheetHead('Troca / devolução', `Pedido #${p.numero}${p.cliente_nome ? ' · ' + p.cliente_nome : ''}`)}
+    <form id="f">
+      <div class="field"><div class="seg"><button type="button" data-tp="Troca" class="on">Troca</button><button type="button" data-tp="Devolução">Devolução</button></div></div>
+      <div class="grid2"><div class="field"><label>Data</label><input name="data" type="date" value="${hoje()}" required></div>
+        <div class="field"><label>Motivo</label><input name="motivo" placeholder="Ex.: tamanho, defeito, desistência"></div></div>
+      <div class="field"><label>Peça que volta</label><select name="volta_item_id">${optEst(primeira?.item_id)}</select>
+        <input name="volta_descricao" placeholder="Descreva a peça (se não estiver no estoque)" style="margin-top:6px;${primeira ? 'display:none' : ''}" value="${esc(pecas[0]?.descricao || '')}"></div>
+      <div class="grid2"><div class="field"><label>Quantidade</label><input name="volta_qtd" inputmode="numeric" value="1"></div>
+        <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:22px"><input type="checkbox" name="volta_estoque" checked style="accent-color:var(--ouro)"> Volta para o estoque (dá para vender de novo)</label></div>
+      <div id="bloco-sai"><div class="field"><label>Peça nova que sai</label><select name="sai_item_id">${optEst('')}</select></div>
+        <div class="field"><label>Quantidade</label><input name="sai_qtd" inputmode="numeric" value="1"></div></div>
+      <div class="grid2"><div class="field"><label>Frete extra pago pela marca (R$)</label><input name="frete_custo" inputmode="decimal" placeholder="0,00"></div>
+        <div class="field" id="campo-reemb"><label>Reembolso ao cliente (R$)</label><input name="reembolso" inputmode="decimal" placeholder="0,00"></div></div>
+      <p class="small mute" id="explica"></p>
+      <div class="actions"><button class="btn" type="submit">Registrar</button></div>
+    </form>`, (el) => {
+    const f = $('#f', el);
+    const pintar = () => {
+      el.querySelectorAll('[data-tp]').forEach(b => b.classList.toggle('on', b.dataset.tp === tipo));
+      $('#bloco-sai', el).style.display = tipo === 'Troca' ? '' : 'none';
+      $('#explica', el).textContent = tipo === 'Troca' ? 'A peça que volta entra no estoque e a nova sai. Frete extra entra no caixa como saída.' : 'A peça volta (ao estoque, se marcado) e o reembolso entra no caixa como saída.';
+      f.volta_descricao.style.display = f.volta_item_id.value ? 'none' : '';
+    };
+    el.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { tipo = b.dataset.tp; pintar(); });
+    f.volta_item_id.onchange = pintar; pintar();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const { error } = await sb.rpc('central_registrar_troca', { p: {
+        pedido_id: p.id, tipo, data: f.data.value, motivo: f.motivo.value.trim() || null,
+        volta_item_id: f.volta_item_id.value || null, volta_descricao: f.volta_item_id.value ? null : (f.volta_descricao.value.trim() || null),
+        volta_qtd: parseInt(f.volta_qtd.value, 10) || 1, volta_estoque: f.volta_estoque.checked,
+        sai_item_id: tipo === 'Troca' ? (f.sai_item_id.value || null) : null, sai_qtd: tipo === 'Troca' ? (parseInt(f.sai_qtd.value, 10) || 0) : 0,
+        frete_custo: toNum(f.frete_custo.value) || 0, reembolso: toNum(f.reembolso.value) || 0 } });
+      if (error) return erro(error);
+      toast(tipo + ' registrada'); renderView(); formPedido(p.id);
+    };
+  });
 }

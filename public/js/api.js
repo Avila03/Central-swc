@@ -136,3 +136,9 @@ export async function enviarArquivo(nome, tipo, base64) {
 // aparelhos conectados da conta e "sair de todos os outros"
 export const listarSessoes = () => chamar('/api/auth/sessoes', null, 'GET');
 export const sairDosOutros = () => chamar('/api/auth/sair-dos-outros', {});
+
+// notificações no celular
+export const chavePush = () => chamar('/api/push/chave', null, 'GET');
+export const assinarPush = (sub) => chamar('/api/push/assinar', sub);
+export const sairPush = (endpoint) => chamar('/api/push/sair', { endpoint });
+export const testarPush = () => chamar('/api/push/teste', {});

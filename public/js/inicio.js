@@ -1,15 +1,16 @@
 import { formCaixa } from './caixa.js';
 import { formConta, quitarConta } from './contas.js';
-import { $, brl, dataBR, esc, hoje, mesAtual, num, sb, state } from './core.js';
+import { $, brl, dataBR, desfazer, erro, esc, hoje, mesAtual, num, sb, state, toast } from './core.js';
 import { ehBaixo, formMovimento } from './estoque.js';
 import { avisoPago, carregarAvisos, formPedido, totalPedido } from './pedidos.js';
 import { irPara } from './rotas.js';
 import { formGasto } from './gasto.js';
 import { cobrarAssinatura, formAssinatura, ocorrencias } from './assinaturas.js';
-import { bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
+import { abrirPop, bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
 import { nomeDoMes } from './fechamento.js';
 import { carregarCupons, detalheCupom, resumo as resumoCupom } from './cupons.js';
 import { relState } from './relatorios.js';
+import { renderView } from './shell.js';
 
 const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
@@ -18,12 +19,13 @@ export async function viewInicio(v) {
   // tudo de uma vez: o painel junta essas leituras num pedido só ao servidor
   const antMes = new Date(Date.UTC(+hoje().slice(0, 4), +hoje().slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
   const cuponsP = carregarCupons().catch(() => null);
+  const adiadosP = sb.from('central_adiados').select('chave,ate');
   const fechP = Number(hoje().slice(8)) <= 10 ? sb.from('central_fechamentos').select('mes').eq('mes', antMes) : Promise.resolve({ data: [{ mes: antMes }] });
   const [saldoR, cxMes, contasR, pedsR, itensR, socR, cobR, orcR, assR, avisos] = await Promise.all([
     sb.rpc('central_saldo'),
     sb.from('central_caixa').select('tipo,valor,categoria').gte('data', ini),
     sb.from('central_contas').select('*').eq('status', 'Pendente').lte('vencimento', em30).order('vencimento'),
-    sb.from('central_pedidos').select('id,numero,status,cliente_nome,origem,atendimento,frete,desconto,central_pedido_itens(quantidade,preco_unit)').not('status', 'in', '(Entregue,Cancelado)').order('numero'),
+    sb.from('central_pedidos').select('id,numero,status,cliente_nome,origem,atendimento,frete,desconto,prazo_entrega,rastreio,central_pedido_itens(quantidade,preco_unit)').not('status', 'in', '(Entregue,Cancelado)').order('numero'),
     sb.from('central_itens').select('nome,colecao,categoria,quantidade,estoque_minimo'),
     sb.from('central_socios').select('*'),
     sb.from('central_cobrancas').select('*').neq('status', 'Confirmada'),
@@ -73,11 +75,22 @@ export async function viewInicio(v) {
   if (pendentesOutros.length) tarefas.push({ tom: '', tipo: 'Acertos entre sócios', txt: `${pendentesOutros.length} cobrança(s) em aberto`, sub: brl(pendentesOutros.reduce((s, c) => s + Number(c.valor), 0)), acao: 'Ver', fn: () => irPara('socios') });
   assR.data.filter(a => a.proxima > h && a.proxima <= em7).forEach(a => tarefas.push({ tom: '', tipo: 'Assinatura da semana', txt: `${a.nome} · ${brl(a.valor)}`, sub: `cobra ${dataBR(a.proxima)}${a.pago_por ? ' no cartão de ' + (nomeSocio[a.pago_por] || 'sócio') : ''}`, acao: 'Ver', fn: () => irPara('assinaturas') }));
   contas.filter(c => c.vencimento >= h && c.vencimento <= em7).forEach(c => tarefas.push({ tom: '', tipo: c.tipo === 'pagar' ? 'Conta da semana' : 'A receber na semana', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `vence ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));
+  peds.filter(p => p.status === 'Enviado' && p.prazo_entrega && p.prazo_entrega < h).forEach(p => tarefas.push({ tom: 'erro', tipo: 'Entrega atrasada?', txt: `Pedido #${p.numero} · ${p.cliente_nome || 'Sem nome'}`, sub: `previsão era ${dataBR(p.prazo_entrega)}${p.rastreio ? ' · ' + p.rastreio : ''}`, acao: 'Abrir', fn: () => formPedido(p.id) }));
   peds.filter(p => p.atendimento === 'A definir' && p.origem === 'site').forEach(p => tarefas.push({ tom: '', tipo: 'Atendimento a definir', txt: `Pedido #${p.numero} · ${p.cliente_nome || 'Sem nome'}`, sub: 'Gubo ou estoque próprio?', acao: 'Abrir', fn: () => formPedido(p.id) }));
   const gastos = {}; cxMes.data.filter(l => l.tipo === 'saida').forEach(l => gastos[l.categoria] = (gastos[l.categoria] || 0) + Number(l.valor));
   orcR.data.filter(o => (gastos[o.categoria] || 0) > Number(o.valor)).forEach(o => tarefas.push({ tom: 'erro', tipo: 'Orçamento estourado', txt: `${o.categoria}: ${brl(gastos[o.categoria])} de ${brl(o.valor)}`, sub: `passou ${brl(gastos[o.categoria] - Number(o.valor))} em ${nomeMes}`, acao: 'Ver', fn: () => irPara('relatorios') }));
   const baixos = [...new Set(itensR.data.filter(ehBaixo).map(i => i.nome))];
   if (baixos.length) tarefas.push({ tom: '', tipo: 'Estoque baixo', txt: baixos.slice(0, 3).join(', ') + (baixos.length > 3 ? ` e mais ${baixos.length - 3}` : ''), sub: 'abaixo do mínimo', acao: 'Ver', fn: () => irPara('estoque') });
+
+  // itens resolvidos ou adiados somem; se o item mudar (valor, data, nome), a chave muda e ele volta
+  const chaveDe = (t) => { let h = 5381; for (const c of `${t.tipo}|${t.txt}|${t.sub || ''}`) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return t.tipo.slice(0, 40) + ':' + h.toString(36); };
+  const { data: adiados } = await adiadosP;
+  const ocultasSet = new Set((adiados || []).filter(a => !a.ate || a.ate > h).map(a => a.chave));
+  const amanha = new Date(Date.parse(h + 'T12:00:00-03:00') + 864e5).toISOString().slice(0, 10);
+  tarefas.forEach(t => t.chave = chaveDe(t));
+  const ocultas = tarefas.filter(t => ocultasSet.has(t.chave)).map(t => t.chave);
+  const escondidas = ocultas.length;
+  for (let k = tarefas.length - 1; k >= 0; k--) if (ocultasSet.has(tarefas[k].chave)) tarefas.splice(k, 1);
 
   v.innerHTML = `
     ${pageHead(new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), `${saud}, ${state.membro.nome}`,
@@ -90,19 +103,28 @@ export async function viewInicio(v) {
       <button class="card kpi kpi-link" data-go="pedidos"><div class="label">Pedidos em aberto</div><div class="val">${peds.length}</div>
         <div class="sub">${peds.length ? brl(peds.reduce((s, p) => s + totalPedido(p), 0)) + ' a concluir' : 'nenhum agora'}</div></button>
     </div>
+    ${escondidas ? `<p class="small mute" style="margin:-6px 0 10px">${escondidas} item(ns) marcado(s) como resolvido ou para depois. <a href="#" class="ouro" id="mostrar-ocultos">Mostrar de novo</a></p>` : ''}
     <div class="box precisa">
       <div class="box-head"><h2>Precisa de você</h2>${tarefas.length ? `<span class="badge">${tarefas.length}</span>` : ''}</div>
       ${tarefas.length ? `<div>${tarefas.map((t, i) => `<div class="tarefa ${t.tom}">
           <div class="t-txt"><div class="t-tipo">${esc(t.tipo)}</div><div class="t-tit">${esc(t.txt)}</div>${t.sub ? `<div class="small mute">${esc(t.sub)}</div>` : ''}</div>
-          <button class="btn ${t.tom === 'erro' ? '' : 'ghost'} sm" data-t="${i}">${esc(t.acao)}</button></div>`).join('')}</div>`
+          <span class="acoes-t"><button class="btn ${t.tom === 'erro' ? '' : 'ghost'} sm" data-t="${i}">${esc(t.acao)}</button><button class="iconbtn mais-acoes" data-tm="${i}" aria-label="Mais opções">⋯</button></span></div>`).join('')}</div>`
         : '<div class="tudo-certo"><div class="ok-ic">✓</div><b>Tudo em dia</b><span class="small mute">Nada pendente agora. Use <b>+ Registrar</b> quando algo acontecer.</span></div>'}
     </div>`;
   bindHead(v);
   v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tarefas[+b.dataset.t].fn());
+  const adiar = async (t, ate) => {
+    const reg = { chave: t.chave, ate, por_nome: state.membro?.nome || null };
+    const { error } = await sb.from('central_adiados').upsert(reg); if (error) return erro(error);
+    renderView();
+    toast(ate ? 'Volta amanhã' : 'Marcado como resolvido', 0, desfazer(async () => { const r = await sb.from('central_adiados').delete().eq('chave', t.chave); if (r.error) return erro(r.error); renderView(); }));
+  };
+  v.querySelectorAll('[data-tm]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const t = tarefas[+b.dataset.tm];
+    abrirPop(b, [{ rotulo: 'Resolvido', fn: () => adiar(t, null) }, { rotulo: 'Lembrar amanhã', fn: () => adiar(t, amanha) }]); });
+  const mo = $('#mostrar-ocultos'); if (mo) mo.onclick = async (e) => { e.preventDefault();
+    const { error } = await sb.from('central_adiados').delete().in('chave', ocultas); if (error) return erro(error); renderView(); };
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => irPara(b.dataset.go));
   $('#registrar').onclick = () => abrirRegistrar();
-  const fabBtn = document.createElement('button'); fabBtn.className = 'fab'; fabBtn.textContent = '+'; fabBtn.setAttribute('aria-label', 'Registrar');
-  fabBtn.onclick = () => abrirRegistrar(); v.appendChild(fabBtn);
 }
 
 // um botão só: pergunta o que aconteceu e abre o formulário certo

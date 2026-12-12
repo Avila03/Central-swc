@@ -17,6 +17,7 @@ const rpc = require("./lib/rpc");
 const migrar = require("./lib/migrar");
 const mail = require("./lib/mail");
 const arquivos = require("./lib/arquivos");
+const push = require("./lib/push");
 
 const PUBLIC = path.join(__dirname, "public");
 const BASE = (process.env.CENTRAL_URL || "https://central.swampchill.com.br").replace(/\/$/, "");
@@ -119,18 +120,25 @@ async function api(req, res, url) {
     return json(res, 200, { data: { rev: Number(r[0]?.rev || 0) } });
   }
 
+  if (metodo === "GET" && rota === "/api/push/chave") return json(res, 200, { data: { chave: (await push.chavesVapid()).publicaB64 } });
+  if (metodo === "POST" && rota === "/api/push/assinar") return json(res, 200, { data: await push.assinar(user, body, req.headers["user-agent"]) });
+  if (metodo === "POST" && rota === "/api/push/sair") return json(res, 200, { data: await push.sairPush(user, body) });
+  if (metodo === "POST" && rota === "/api/push/teste") { await push.notificar({ titulo: "SWC Central", corpo: "Notificações ligadas neste aparelho.", url: "/" }, [user.id]); return json(res, 200, { data: { ok: true } }); }
+
   if (metodo === "POST" && rota === "/api/arquivos") return json(res, 200, { data: await arquivos.salvar(user, body) });
   const arq = rota.match(/^\/api\/arquivos\/([0-9a-f-]{36})$/i);
   if (metodo === "GET" && arq) return arquivos.servir(res, arq[1]);
 
   if (metodo === "POST" && rota === "/api/q") {
     const leitura = (body.op || "select") === "select";
+    const avisos = [];
     const data = await db.tx(async (cx) => {
-      const ctx = { cx, user, mudou: false };
+      const ctx = { cx, user, mudou: false, avisos };
       const out = await dados.executar(ctx, body);
       if (!leitura && ctx.mudou) await dados.marcarRevisao(cx);
       return out;
     });
+    for (const a of avisos) push.notificar(a.msg, a.para);
     return json(res, 200, { data });
   }
 
@@ -244,4 +252,5 @@ async function preparar() {
 }
 preparar();
 setInterval(() => auth.limpezaPeriodica(), 6 * 3600000).unref();
+setInterval(() => { if (pronto && !pronto.erro) push.rotina(); }, 60000).unref();
 setInterval(() => { if (pronto && !pronto.erro) arquivos.limparOrfaos().catch(e => console.error("swc_central_limpeza_arquivos", e && (e.code || e.message))); }, 6 * 3600000).unref();

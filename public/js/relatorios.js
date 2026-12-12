@@ -6,6 +6,7 @@ import { resumoColecoes } from './caixa.js';
 import { totalPedido } from './pedidos.js';
 import { bindHead, pageHead } from './ui.js';
 import { formFechamento } from './fechamento.js';
+import { relatorioProdutos } from './produtos.js';
 import { carregarCupons, resumo as resumoCupom } from './cupons.js';
 
 export const relState = { mes: null };
@@ -71,7 +72,7 @@ export async function viewRelatorios(v) {
   const tabelaCat = (arr, cls) => arr.length ? `<table class="tbl"><tbody>${arr.map(([c, val]) => `<tr style="cursor:default"><td>${esc(c)}</td><td class="r num ${cls}">${brl(val)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum lançamento.</div>';
 
   v.innerHTML = `
-    <div class="no-print">${pageHead('Fechamento do mês, metas e orçamento', 'Relatórios', `<button class="btn ghost" id="r-metas">Metas</button><button class="btn ghost" id="r-orc">Orçamento</button><button class="btn ghost" id="r-col">Por coleção</button><button class="btn ghost" id="pdf">Baixar PDF</button>${fechado ? '<button class="btn ghost" id="fechar">✓ Mês fechado</button>' : '<button class="btn primary" id="fechar">Fechar mês</button>'}`)}
+    <div class="no-print">${pageHead('Fechamento do mês, metas e orçamento', 'Relatórios', `<button class="btn ghost" id="r-metas">Metas</button><button class="btn ghost" id="r-orc">Orçamento</button><button class="btn ghost" id="r-col">Por coleção</button><button class="btn ghost" id="r-prod">Produtos</button><button class="btn ghost" id="pdf">Baixar PDF</button>${fechado ? '<button class="btn ghost" id="fechar">✓ Mês fechado</button>' : '<button class="btn primary" id="fechar">Fechar mês</button>'}`)}
       <div class="toolbar"><div class="chips">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-m="${m}">${new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '')}</button>`).join('')}</div>
       <span class="count">O PDF sai pela janela de impressão: escolha "Salvar como PDF".</span></div></div>
     <article class="relatorio">
@@ -122,6 +123,7 @@ export async function viewRelatorios(v) {
   v.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { relState.mes = b.dataset.m; viewRelatorios(v); });
   $('#r-metas').onclick = () => formMetas();
   $('#r-orc').onclick = () => formOrcamentos();
+  $('#r-prod').onclick = () => relatorioProdutos(mes);
   $('#r-col').onclick = async () => { const r = await sb.from('central_caixa').select('tipo,valor,categoria,colecao'); if (r.error) return erro(r.error); resumoColecoes(r.data); };
   const baixarPDF = () => $('#pdf').click();
   $('#fechar').onclick = () => formFechamento(mes, fechado, (fechou) => { relState.mes = mes; viewRelatorios(v).then(() => { if (fechou) setTimeout(baixarPDF, 300); }); });

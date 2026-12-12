@@ -528,3 +528,15 @@ details.dobra[open]>summary h2::after{content:" ▴"}
 .dica{margin:-8px 0 16px;padding:12px 16px;border-left:3px solid var(--ouro);background:rgba(176,151,50,.08);border-radius:0 10px 10px 0}
 .dica .dica-texto{margin:0;font-size:13.5px;color:var(--ivory);line-height:1.5}
 .dica .dica-texto+.dica-texto{margin-top:6px}
+.envio-box{border:1px solid var(--linha-2);border-radius:12px;padding:10px 14px;margin-top:12px;background:var(--panel)}
+.envio-box summary{cursor:pointer;font-size:14px;color:var(--ivory);padding:2px 0}
+.envio-box[open] summary{margin-bottom:10px}
+.trocas .troca{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;margin-top:10px;border:1px solid var(--linha-2);border-radius:10px;background:var(--panel);font-size:14px}
+
+/* relatório de produtos */
+.barra-h{display:block;height:5px;border-radius:3px;background:rgba(240,230,208,.06);margin-top:6px;overflow:hidden;min-width:60px}
+.barra-h i{display:block;height:100%;background:var(--ouro);border-radius:3px}
+.linha-barra{display:grid;grid-template-columns:70px 1fr 40px 44px;gap:10px;align-items:center;padding:6px 0;font-size:14px}
+.linha-barra .barra-h{margin:0}
+.acoes-t{display:inline-flex;gap:6px;align-items:center;flex:none}
+.tarefa .mais-acoes{width:32px;height:32px;font-size:16px}

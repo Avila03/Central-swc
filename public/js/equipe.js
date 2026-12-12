@@ -1,5 +1,5 @@
 import { $, brl, dataBR, dataHoraBR, erro, esc, num, sb, state, toast } from './core.js';
-import { listarSessoes, sairDosOutros } from './api.js';
+import { assinarPush, chavePush, listarSessoes, sairDosOutros, sairPush, testarPush } from './api.js';
 import { nomeItem } from './estoque.js';
 import { irPara } from './rotas.js';
 import { render } from './shell.js';
@@ -17,10 +17,12 @@ export async function viewConta(v) {
       <div class="box"><div class="box-head"><h2>Aparelhos conectados</h2><span class="small mute">${esc(state.user.email)}</span></div>
         <div class="tbl-wrap"><table class="tbl"><tbody>${lista.map(x => `<tr style="cursor:default"><td><div class="t">${esc(x.aparelho || 'Aparelho')}${x.atual ? ' <span class="pill ok">este</span>' : ''}</div>
           <div class="s">entrou ${dataHoraBR(x.criado_em)} · vale até ${dataBR(String(x.expira_em).slice(0, 10))}</div></td></tr>`).join('') || '<tr><td class="mute">—</td></tr>'}</tbody></table></div>
-        <div style="padding:14px 18px;display:flex;gap:10px;flex-wrap:wrap">${lista.length > 1 ? '<button class="btn ghost" id="outros">Sair de todos os outros</button>' : ''}<button class="btn danger" id="sair">Sair deste aparelho</button></div></div></div>`;
+        <div style="padding:14px 18px;display:flex;gap:10px;flex-wrap:wrap">${lista.length > 1 ? '<button class="btn ghost" id="outros">Sair de todos os outros</button>' : ''}<button class="btn danger" id="sair">Sair deste aparelho</button></div></div></div>
+    <div class="box" id="notif"><div class="box-head"><h2>Notificações neste aparelho</h2></div><div style="padding:16px 18px" id="notif-corpo"><span class="mute">Verificando…</span></div></div>`;
   bindHead(v);
   $('#f').onsubmit = async (e) => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.s.value }); if (error) return erro(error); e.target.reset(); toast('Senha alterada'); viewConta(v); };
   $('#sair').onclick = () => sb.auth.signOut();
+  pintarNotificacoes();
   const o = $('#outros');
   if (o) o.onclick = async () => {
     if (!await confirmar(`Desconectar os outros ${lista.length - 1} aparelho(s)? Eles vão precisar entrar de novo.`, { ok: 'Desconectar' })) return;
@@ -135,4 +137,40 @@ export function resumoReg(tabela, r) {
   if (tabela === 'contas' || tabela === 'rateios') return `${r.descricao} · ${brl(r.valor ?? r.valor_total)}`;
   if (tabela === 'cobrancas') return `${brl(r.valor)}${r.parcelas ? ` · parcela ${r.parcela}/${r.parcelas}` : ''} · ${r.status}`;
   return r.nome || r.email || r.descricao || '';
+}
+
+// ---------- notificações (Web Push) ----------
+const b64ParaBytes = (b64) => { const p = '='.repeat((4 - b64.length % 4) % 4); const r = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function pintarNotificacoes() {
+  const corpo = $('#notif-corpo'); if (!corpo) return;
+  const iOS = /iPhone|iPad/.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const suporta = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const eventos = '<p class="small mute">Avisa quando: um pedido é pago no site, um sócio marca que pagou você, e às 9h um resumo das contas e assinaturas do dia.</p>';
+  if (!suporta) {
+    corpo.innerHTML = iOS && !app
+      ? `<p>No iPhone, as notificações funcionam com a Central na Tela de Início: no Safari, toque em <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>, abra por lá e volte aqui.</p>${eventos}`
+      : `<p class="mute">Este navegador não aceita notificações.</p>`;
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  const negado = Notification.permission === 'denied';
+  corpo.innerHTML = `${sub ? '<p><span class="pill ok">ligadas</span> Este aparelho recebe os avisos da Central.</p>' : negado ? '<p class="erro">As notificações estão bloqueadas para a Central. Libere nos ajustes do aparelho/navegador.</p>' : '<p>Ligue para receber avisos neste aparelho.</p>'}
+    ${eventos}<div style="display:flex;gap:10px;flex-wrap:wrap">${sub ? '<button class="btn ghost" id="n-teste">Mandar um teste</button><button class="btn ghost" id="n-off">Desligar</button>' : negado ? '' : '<button class="btn" id="n-on">Ligar notificações</button>'}</div>`;
+  const on = $('#n-on');
+  if (on) on.onclick = async () => {
+    on.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('Permissão não concedida'); return pintarNotificacoes(); }
+      const { data, error } = await chavePush(); if (error) throw error;
+      const nova = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ParaBytes(data.chave) });
+      const r = await assinarPush(nova.toJSON()); if (r.error) throw r.error;
+      toast('Notificações ligadas'); await testarPush();
+    } catch (e) { erro(e); }
+    pintarNotificacoes();
+  };
+  const off = $('#n-off');
+  if (off) off.onclick = async () => { const s = await reg.pushManager.getSubscription(); if (s) { await sairPush(s.endpoint); await s.unsubscribe(); } toast('Notificações desligadas'); pintarNotificacoes(); };
+  const t = $('#n-teste'); if (t) t.onclick = async () => { const r = await testarPush(); if (r.error) return erro(r.error); toast('Teste enviado'); };
 }

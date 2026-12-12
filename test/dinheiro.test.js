@@ -117,3 +117,16 @@ test("valor de cobrança entre sócios não muda depois de criado", async () => 
   await executar(ctx, { t: "central_cobrancas", op: "update", v: { status: "Paga" }, f: [["eq", "id", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"]] });
   assert.strictEqual(db.T.central_cobrancas[0].status, "Paga");
 });
+
+test("troca: peça volta ao estoque, nova sai, frete no caixa; desfazer apaga tudo", async () => {
+  const P = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", I1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2", I2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3";
+  const db = memdb({ central_socios: socios(), central_pedidos: [{ id: P, numero: 7, status: "Entregue", cliente_nome: "Ana" }],
+    central_itens: [{ id: I1, nome: "Camiseta", tamanho: "M", quantidade: 0 }, { id: I2, nome: "Camiseta", tamanho: "G", quantidade: 3 }] });
+  const ctx = ctxDe(db, "bruno");
+  const id = await chamar(ctx, "central_registrar_troca", { p: { pedido_id: P, tipo: "Troca", volta_item_id: I1, volta_qtd: 1, sai_item_id: I2, sai_qtd: 1, frete_custo: 22.5, data: "2026-12-12" } });
+  assert.deepStrictEqual(db.T.central_itens.map(i => i.quantidade), [1, 2]);
+  assert.deepStrictEqual(db.T.central_caixa.map(l => [l.tipo, l.valor, l.categoria]), [["saida", 22.5, "Troca / devolução"]]);
+  await chamar(ctx, "central_excluir_troca", { p_id: id });
+  assert.deepStrictEqual(db.T.central_itens.map(i => i.quantidade), [0, 3]);
+  assert.strictEqual(db.T.central_caixa.length + db.T.central_trocas.length, 0);
+});

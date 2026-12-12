@@ -95,6 +95,9 @@ export async function detalheModelo(chave) {
   if (error) return erro(error);
   const m = agruparModelos(data).find(x => x.chave === chave);
   if (!m) { closeSheet(); return renderView(); }
+  const { data: fichas } = await sb.from('central_fichas').select('*').eq('chave', chave);
+  const ficha = fichas && fichas[0];
+  const precos = [...new Set(m.itens.map(i => i.preco_venda).filter(v => v != null).map(Number))];
   const cel = (cor, tam) => m.itens.find(i => (i.cor || '—') === cor && (i.tamanho || '—') === tam);
   const totCor = (cor) => m.itens.filter(i => (i.cor || '—') === cor).reduce((s, i) => s + Number(i.quantidade), 0);
   const totTam = (tam) => m.itens.filter(i => (i.tamanho || '—') === tam).reduce((s, i) => s + Number(i.quantidade), 0);
@@ -105,6 +108,7 @@ export async function detalheModelo(chave) {
       <div class="card kpi"><div class="label">Preço de venda</div><div class="val" style="font-size:20px">${m.preco || '—'}</div></div>
       <div class="card kpi"><div class="label">Valor a custo</div><div class="val" style="font-size:20px">${brl(m.custo)}</div></div>
     </div>
+    ${m.categoria === 'Peça pronta' ? blocoFicha(ficha, precos) : ''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
       <button class="btn" id="g-ent">+ Entrada em grade</button><button class="btn ghost" id="g-sai">− Saída em grade</button>
       <button class="btn ghost" id="g-var">+ Nova cor/tamanho</button><button class="btn ghost" id="g-edit">Editar preço/custo do modelo</button>
@@ -122,7 +126,69 @@ export async function detalheModelo(chave) {
     $('#g-sai', el).onclick = () => formGrade(m, 'saida');
     $('#g-var', el).onclick = () => formItem({ ...it0, id: undefined, quantidade: 0, sku: null }, true);
     $('#g-edit', el).onclick = () => formModelo(m);
+    const bf = $('#ficha', el); if (bf) bf.onclick = () => formFicha(m, ficha);
   }, true, 'modelo:' + chave);
+}
+
+// ---------- ficha de custo do modelo ----------
+const SUGESTAO_FICHA = ['Peça lisa (Gubo ou fornecedor)', 'Estampa (DTF / serigrafia)', 'Aplicação / prensa', 'Embalagem', 'Tag / etiqueta'];
+
+function blocoFicha(ficha, precos) {
+  if (!ficha) return `<div class="box ficha vazia"><div class="box-head"><h2>Ficha de custo</h2><button class="btn sm" id="ficha">Montar ficha</button></div>
+    <div class="empty" style="padding:14px 18px">Liste o que entra em cada peça (camiseta, estampa, embalagem…). O total vira o custo do modelo e aparece no lucro de cada pedido.</div></div>`;
+  const comp = Array.isArray(ficha.componentes) ? ficha.componentes : [];
+  const preco = precos.length === 1 ? precos[0] : null, sobra = preco != null ? preco - Number(ficha.total) : null;
+  return `<div class="box ficha"><div class="box-head"><h2>Ficha de custo</h2><button class="btn ghost sm" id="ficha">Editar</button></div>
+    <div class="tbl-wrap"><table class="tbl"><tbody>${comp.map(c => `<tr style="cursor:default"><td>${esc(c.d)}</td><td class="r num">${brl(c.v)}</td></tr>`).join('')}
+      <tr style="cursor:default"><td><b>Custo por peça</b></td><td class="r num"><b class="ouro">${brl(ficha.total)}</b></td></tr>
+      ${sobra != null ? `<tr style="cursor:default"><td class="mute">Vendendo a ${brl(preco)}, sobra</td><td class="r num ${sobra < 0 ? 'erro' : 'ok'}">${brl(sobra)} · ${num(preco ? sobra / preco * 100 : 0)}%</td></tr>` : ''}
+    </tbody></table></div></div>`;
+}
+
+async function formFicha(m, ficha) {
+  const { data: outras } = await sb.from('central_fichas').select('chave,nome,colecao,componentes,total').order('nome');
+  let comp = ficha && Array.isArray(ficha.componentes) && ficha.componentes.length ? ficha.componentes.map(c => ({ ...c })) : SUGESTAO_FICHA.map(d => ({ d, v: '' }));
+  const copiaveis = (outras || []).filter(f => f.chave !== m.chave);
+  const linha = (c, k) => `<div class="fi" data-k="${k}"><input data-c="d" value="${esc(c.d)}" placeholder="Ex.: Estampa DTF costas"><input data-c="v" inputmode="decimal" value="${c.v === '' || c.v == null ? '' : fmtIn(Number(c.v).toFixed(2))}" placeholder="R$"><button type="button" data-rm="${k}" aria-label="Remover">×</button></div>`;
+  openSheet(`${sheetHead('Ficha de custo', m.nome)}
+    <form id="f">
+      ${copiaveis.length ? `<div class="field"><label>Copiar de outro modelo</label><select id="copiar"><option value="">—</option>${copiaveis.map(f => `<option value="${esc(f.chave)}">${esc(f.nome)}${f.colecao ? ' · ' + esc(f.colecao) : ''} (${brl(f.total)})</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label>O que entra em cada peça</label><div id="fis">${comp.map(linha).join('')}</div>
+        <button type="button" class="btn ghost sm" id="add">+ Linha</button></div>
+      <div class="total"><span>Custo por peça</span><span id="tot">R$ 0,00</span></div>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="aplicar" checked style="accent-color:var(--ouro)"> Usar esse total como custo das ${m.itens.length} variações do modelo</label>
+      <div class="actions">${ficha ? '<button type="button" class="btn danger" id="del">Apagar ficha</button>' : ''}<button class="btn" type="submit">Salvar ficha</button></div>
+    </form>`, (el) => {
+    const box = $('#fis', el);
+    const ler = () => { comp = [...box.querySelectorAll('.fi')].map(r => ({ d: r.querySelector('[data-c=d]').value, v: r.querySelector('[data-c=v]').value })); };
+    const tot = () => { ler(); const t = comp.reduce((s, c) => s + (toNum(c.v) || 0), 0); $('#tot', el).textContent = brl(t); return Math.round(t * 100) / 100; };
+    const pintar = () => { box.innerHTML = comp.map(linha).join(''); box.querySelectorAll('input').forEach(i => i.oninput = tot); box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { ler(); comp.splice(+b.dataset.rm, 1); pintar(); }); tot(); };
+    pintar();
+    $('#add', el).onclick = () => { ler(); comp.push({ d: '', v: '' }); pintar(); box.querySelector('.fi:last-child input').focus(); };
+    const cp = $('#copiar', el);
+    if (cp) cp.onchange = () => { const f = copiaveis.find(x => x.chave === cp.value); if (f) { comp = f.componentes.map(c => ({ ...c })); pintar(); } };
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault();
+      const total = tot();
+      const componentes = comp.filter(c => c.d.trim() && toNum(c.v) != null).map(c => ({ d: c.d.trim(), v: toNum(c.v) }));
+      if (!componentes.length) return toast('Preencha pelo menos uma linha com valor');
+      const reg = { chave: m.chave, nome: m.nome, colecao: m.itens[0].colecao || null, componentes, total };
+      const r = ficha ? await sb.from('central_fichas').update(reg).eq('id', ficha.id) : await sb.from('central_fichas').insert(reg);
+      if (r.error) return erro(r.error);
+      if ($('#aplicar', el).checked) {
+        const muda = m.itens.filter(i => Number(i.custo_unitario) !== total).map(i => i.id);
+        if (muda.length) { const u = await sb.from('central_itens').update({ custo_unitario: total }).in('id', muda); if (u.error) return erro(u.error); }
+      }
+      toast('Ficha salva'); renderView(); detalheModelo(m.chave);
+    };
+    const del = $('#del', el);
+    if (del) del.onclick = async () => {
+      if (!await confirmar(`Apagar a ficha de custo de "${m.nome}"? O custo das variações continua como está.`)) return;
+      const { error } = await sb.from('central_fichas').delete().eq('id', ficha.id);
+      if (error) return erro(error);
+      toast('Ficha apagada'); detalheModelo(m.chave);
+    };
+  });
 }
 
 export function formGrade(m, tipo) {
@@ -184,6 +250,7 @@ export function formModelo(m) {
       if (!Object.keys(upd).length) return closeSheet();
       const { error } = await sb.from('central_itens').update(upd).in('id', m.itens.map(i => i.id));
       if (error) return erro(error);
+      if (upd.nome) await sb.from('central_fichas').update({ chave: m.grupo + '|' + upd.nome, nome: upd.nome }).eq('chave', m.chave);
       toast('Modelo atualizado'); renderView(); detalheModelo(m.grupo + '|' + (upd.nome || m.nome));
     };
     $('#del', el).onclick = async () => {

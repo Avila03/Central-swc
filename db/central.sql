@@ -305,6 +305,40 @@ CREATE TABLE IF NOT EXISTS central_assinaturas (
   CONSTRAINT central_assinaturas_pagador_fk FOREIGN KEY (pago_por) REFERENCES central_socios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS central_arquivos (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  nome VARCHAR(200) NOT NULL,
+  tipo VARCHAR(80) NOT NULL,
+  tamanho INT NOT NULL,
+  dados LONGBLOB NOT NULL,
+  criado_por CHAR(36) NULL,
+  criado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY central_arquivos_criado_idx (criado_em)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS central_fichas (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  chave VARCHAR(520) NOT NULL,
+  colecao VARCHAR(200) NULL,
+  nome VARCHAR(300) NOT NULL,
+  componentes JSON NOT NULL,
+  total DECIMAL(12,2) NOT NULL DEFAULT 0,
+  atualizado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY central_fichas_chave (chave)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS central_fechamentos (
+  mes CHAR(7) NOT NULL PRIMARY KEY,
+  fechado_por CHAR(36) NULL,
+  fechado_por_nome VARCHAR(200) NULL,
+  fechado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  entradas DECIMAL(12,2) NOT NULL DEFAULT 0,
+  saidas DECIMAL(12,2) NOT NULL DEFAULT 0,
+  saldo_final DECIMAL(12,2) NOT NULL DEFAULT 0,
+  pendencias INT NOT NULL DEFAULT 0,
+  obs TEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- contador de alterações: o painel consulta a cada poucos segundos para se atualizar sozinho
 CREATE TABLE IF NOT EXISTS central_revisao (
   id TINYINT NOT NULL PRIMARY KEY,

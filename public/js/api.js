@@ -100,3 +100,8 @@ export async function lerRevisao() {
   if (r.error) throw r.error;
   return r.data?.rev ?? null;
 }
+
+// envia um comprovante (foto ou PDF já preparado) e devolve { id, url }
+export async function enviarArquivo(nome, tipo, base64) {
+  return chamar('/api/arquivos', { nome, tipo, base64 });
+}

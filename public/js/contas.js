@@ -1,3 +1,4 @@
+import { campoComprovante } from './comprovante.js';
 import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, NATUREZAS, PARCELAS, RECORRENCIAS, brl, dataBR, erro, esc, fmtIn, hoje, num, partesIguais, sb, somarMeses, toNum, toast } from './core.js';
 import { renderView } from './shell.js';
 import { bindHead, closeSheet, confirmar, fab, formData, openSheet, opts, pageHead, sheetHead } from './ui.js';
@@ -70,8 +71,7 @@ export function formConta(c = {}) {
       </div>
       <div class="field"><label>Pessoa / empresa</label><input name="pessoa" value="${esc(c.pessoa)}" list="pessoas2"></div>
       <datalist id="pessoas2"><option>Bruno</option><option>Henrico</option><option>Pedro</option><option>Gubo</option><option>Meta (anúncios)</option></datalist>
-      <div class="field"><label>Comprovante / boleto (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(c.comprovante_url)}" placeholder="https://drive.google.com/…">
-        ${c.comprovante_url ? `<a class="small ouro" href="${esc(c.comprovante_url)}" target="_blank" rel="noopener">Abrir ↗</a>` : ''}</div>
+      ${campoComprovante('comprovante_url', c.comprovante_url, 'Comprovante / boleto')}
       <div class="field"><label>Observações</label><textarea name="obs">${esc(c.obs)}</textarea></div>
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
       ${editando && c.grupo_id ? '<button type="button" class="btn ghost block" id="del-grupo" style="margin-top:10px">Excluir esta e as próximas parcelas pendentes</button>' : ''}
@@ -138,7 +138,7 @@ export function quitarConta(c) {
         <div class="field"><label>${c.tipo === 'pagar' ? 'Pago em' : 'Recebido em'}</label><input name="data" type="date" value="${hoje()}" required></div>
         <div class="field"><label>Forma</label><select name="forma"><option value="">—</option>${opts(FORMAS, '')}</select></div>
       </div>
-      <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comp" type="url" value="${esc(c.comprovante_url)}" placeholder="https://drive.google.com/…"></div>
+      ${campoComprovante('comp', c.comprovante_url)}
       <div class="actions"><button class="btn" type="submit">Confirmar e lançar no caixa</button></div>
     </form>`, (el) => {
     $('#f', el).onsubmit = async (e) => {

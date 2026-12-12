@@ -1,3 +1,4 @@
+import { campoComprovante } from './comprovante.js';
 // Um formulário só para qualquer gasto da marca: quem pagou (caixa ou bolso de um sócio),
 // à vista ou parcelado, e a divisão entre os sócios quando foi do bolso.
 import { $, CAT_SAIDA, FORMAS, PARCELAS, brl, dataBR, erro, esc, hoje, num, partesIguais, sb, somarMeses, state, toNum, toast } from './core.js';
@@ -53,7 +54,7 @@ export async function formGasto(opcoes = {}) {
         <label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="sem-cobrar" style="accent-color:var(--ouro)"> Não cobrar ninguém: fica como aporte de quem pagou</label>
       </div>
       <div class="resumo small" id="aviso"></div>
-      <div class="field" style="margin-top:12px"><label>Comprovante (link do Google Drive)</label><input name="comp" type="url" placeholder="https://drive.google.com/…"></div>
+      <div style="margin-top:12px">${campoComprovante('comp', '')}</div>
       <div class="actions"><button class="btn" type="submit" id="ok">Salvar</button></div>
     </form>`, (el) => {
     const f = $('#f', el), tbody = $('#partes', el), aviso = $('#aviso', el);

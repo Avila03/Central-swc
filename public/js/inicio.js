@@ -7,6 +7,8 @@ import { irPara } from './rotas.js';
 import { formGasto } from './gasto.js';
 import { cobrarAssinatura, formAssinatura, ocorrencias } from './assinaturas.js';
 import { bindHead, closeSheet, openSheet, pageHead, sheetHead } from './ui.js';
+import { nomeDoMes } from './fechamento.js';
+import { relState } from './relatorios.js';
 
 const dia = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 
@@ -40,6 +42,12 @@ export async function viewInicio(v) {
 
   // ---- o que precisa de ação, do mais urgente pro menos
   const tarefas = [];
+  // nos primeiros dias do mês, lembra de fechar o anterior
+  if (Number(h.slice(8)) <= 10) {
+    const ant = new Date(Date.UTC(+h.slice(0, 4), +h.slice(5, 7) - 2, 1)).toISOString().slice(0, 7);
+    const { data: fx } = await sb.from('central_fechamentos').select('mes').eq('mes', ant);
+    if (fx && !fx.length) tarefas.push({ tom: 'ouro', tipo: 'Fechamento', txt: `Fechar ${nomeDoMes(ant).toLowerCase()}`, sub: 'conferir pendências e baixar o PDF do mês', acao: 'Fechar', fn: () => { relState.mes = ant; irPara('relatorios'); } });
+  }
   const nomeSocio = Object.fromEntries(socR.data.map(s => [s.id, s.nome]));
   const eu = socR.data.find(s => s.user_id === state.user.id);
   contas.filter(c => c.vencimento < h).forEach(c => tarefas.push({ tom: 'erro', tipo: 'Conta vencida', txt: `${c.descricao} · ${brl(c.valor)}`, sub: `venceu em ${dataBR(c.vencimento)}`, acao: c.tipo === 'pagar' ? 'Pagar' : 'Recebi', fn: () => quitarConta(c) }));

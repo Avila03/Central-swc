@@ -1,3 +1,4 @@
+import { campoComprovante } from './comprovante.js';
 import { $, CAT_ENTRADA, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje, mesAtual, num, sb, state, toNum, toast } from './core.js';
 import { barraOrc, blocoOrcamento, formOrcamentos } from './metas.js';
 import { irPara } from './rotas.js';
@@ -91,8 +92,7 @@ export function formCaixa(l = null) {
       <datalist id="cols"><option>Espécimes</option></datalist>
       <div class="field"><label>Pessoa (sócio, fornecedor…)</label><input name="pessoa" value="${esc(x.pessoa)}" list="pessoas"></div>
       <datalist id="pessoas"><option>Bruno</option><option>Henrico</option><option>Pedro</option><option>Gubo</option></datalist>
-      <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comprovante_url" type="url" value="${esc(x.comprovante_url)}" placeholder="https://drive.google.com/…">
-        ${x.comprovante_url ? `<a class="small ouro" href="${esc(x.comprovante_url)}" target="_blank" rel="noopener">Abrir comprovante ↗</a>` : ''}</div>
+      ${campoComprovante('comprovante_url', x.comprovante_url)}
       <div class="actions">${editando ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
     </form>`, (el) => {
     const setCats = () => { const arr = tipo === 'entrada' ? CAT_ENTRADA : CAT_SAIDA; $('#cat', el).innerHTML = opts(arr, arr.includes(x.categoria) ? x.categoria : arr[0]); };

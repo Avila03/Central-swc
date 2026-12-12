@@ -16,6 +16,7 @@ const dados = require("./lib/dados");
 const rpc = require("./lib/rpc");
 const migrar = require("./lib/migrar");
 const mail = require("./lib/mail");
+const arquivos = require("./lib/arquivos");
 
 const PUBLIC = path.join(__dirname, "public");
 const BASE = (process.env.CENTRAL_URL || "https://central.swampchill.com.br").replace(/\/$/, "");
@@ -43,10 +44,10 @@ function json(res, status, body, extra = {}) {
   res.end(txt);
 }
 
-function lerCorpo(req) {
+function lerCorpo(req, limite = MAX_BODY) {
   return new Promise((ok, erro) => {
     let tam = 0; const partes = [];
-    req.on("data", (c) => { tam += c.length; if (tam > MAX_BODY) { erro(Object.assign(new Error("Corpo grande demais"), { publico: true, status: 413 })); req.destroy(); } else partes.push(c); });
+    req.on("data", (c) => { tam += c.length; if (tam > limite) { erro(Object.assign(new Error("Corpo grande demais"), { publico: true, status: 413 })); req.destroy(); } else partes.push(c); });
     req.on("end", () => {
       if (!partes.length) return ok({});
       try { ok(JSON.parse(Buffer.concat(partes).toString("utf8"))); }
@@ -92,7 +93,8 @@ async function api(req, res, url) {
     return res.end();
   }
 
-  const body = metodo === "POST" ? await lerCorpo(req) : {};
+  // comprovante em base64 (até 5 MB) chega num corpo maior que o normal
+  const body = metodo === "POST" ? await lerCorpo(req, rota === "/api/arquivos" ? 7.5 * 1024 * 1024 : MAX_BODY) : {};
   const ip = ipDe(req);
   const enviar = (r) => json(res, 200, { data: r.json }, r.cookie ? { "Set-Cookie": r.cookie } : {});
 
@@ -114,6 +116,10 @@ async function api(req, res, url) {
     const r = await db.query("SELECT rev FROM central_revisao WHERE id = 1");
     return json(res, 200, { data: { rev: Number(r[0]?.rev || 0) } });
   }
+
+  if (metodo === "POST" && rota === "/api/arquivos") return json(res, 200, { data: await arquivos.salvar(user, body) });
+  const arq = rota.match(/^\/api\/arquivos\/([0-9a-f-]{36})$/i);
+  if (metodo === "GET" && arq) return arquivos.servir(res, arq[1]);
 
   if (metodo === "POST" && rota === "/api/q") {
     const leitura = (body.op || "select") === "select";
@@ -211,3 +217,4 @@ async function preparar() {
 }
 preparar();
 setInterval(() => auth.limpezaPeriodica(), 6 * 3600000).unref();
+setInterval(() => { if (pronto && !pronto.erro) arquivos.limparOrfaos().catch(e => console.error("swc_central_limpeza_arquivos", e && (e.code || e.message))); }, 6 * 3600000).unref();

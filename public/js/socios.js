@@ -1,3 +1,4 @@
+import { campoComprovante } from './comprovante.js';
 import { $, PARCELAS, brl, dataBR, erro, esc, fmtIn, hoje, num, partesIguais, sb, state, toNum, toast } from './core.js';
 import { NOME_MODO, formGasto } from './gasto.js';
 import { renderView } from './shell.js';
@@ -96,7 +97,7 @@ function bindCobrancas(raiz, cobrancas, nome, eu) {
     openSheet(`${sheetHead('Registrar pagamento', `${nome[c.devedor]} → ${nome[c.credor]}`)}
       <div class="card kpi" style="margin-bottom:14px"><div class="label">Valor</div><div class="val">${brl(c.valor)}</div></div>
       <form id="f"><div class="field"><label>Pago em</label><input name="data" type="date" value="${hoje()}" required></div>
-        <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comp" type="url" placeholder="https://drive.google.com/…"></div>
+        ${campoComprovante('comp', '')}
         <p class="small mute">${esc(nome[c.credor])} recebe o aviso e confirma quando o dinheiro entrar.</p>
         <div class="actions"><button class="btn" type="submit">Marcar como pago</button></div></form>`, (el) => {
       $('#f', el).onsubmit = async (e) => {

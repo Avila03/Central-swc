@@ -1,8 +1,10 @@
+import { bindComprovantes } from './comprovante.js';
 import { $, esc, state } from './core.js';
 import { gravarRota, marcarAberto, rotaState } from './rotas.js';
 import { renderView } from './shell.js';
 
 export const ICON = {
+  busca: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
   inicio: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   pedidos: '<svg viewBox="0 0 24 24"><path d="M6 3h12l1 18H5z"/><path d="M9 7a3 3 0 0 0 6 0"/></svg>',
   estoque: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
@@ -31,8 +33,9 @@ export function openSheet(html, onMount, wide = false, chave = null) {
   card.innerHTML = html;
   $('#sheet').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
+  bindComprovantes(card);
   onMount && onMount(card);
-  const first = card.querySelector('input:not([disabled]):not([type=date]),select,textarea');
+  const first = card.querySelector('input:not([disabled]):not([type=date]):not([type=hidden]):not([type=file]),select,textarea');
   if (first && window.matchMedia('(min-width:900px)').matches) setTimeout(() => first.focus(), 60);
 }
 

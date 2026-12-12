@@ -445,3 +445,45 @@ details.dobra[open]>summary h2::after{content:" ▴"}
   .cal-top h2{font-size:19px;min-width:0;flex:1}
   .cal-dia{padding:10px 14px}
 }
+
+/* comprovante anexado */
+.comp-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px;padding:6px 10px;border:1px solid var(--linha-2);border-radius:12px;background:var(--panel)}
+.comp-atual{flex:1;min-width:90px}
+.comp-anexar{cursor:pointer;position:relative}
+.comp-url{margin-top:8px}
+.comp-tirar{width:32px;height:32px}
+
+/* ficha de custo */
+.ficha{margin-bottom:16px}
+.fi{display:grid;grid-template-columns:1fr 110px 34px;gap:8px;margin-bottom:8px}
+.fi button{background:none;border:1px solid var(--linha-2);border-radius:10px;color:var(--mute);cursor:pointer}
+
+/* fechamento do mês */
+.checks{display:flex;flex-direction:column;gap:8px}
+.check{border:1px solid var(--linha-2);border-radius:12px;background:var(--panel)}
+.check summary{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none}
+.check summary::-webkit-details-marker{display:none}
+.check summary>span:last-child{display:flex;flex-direction:column;gap:2px}
+.check .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+.check.ok .ic{background:rgba(159,196,126,.16);color:var(--ok)}
+.check.pend .ic{background:rgba(176,151,50,.2);color:var(--ouro-2)}
+.check.pend{border-color:rgba(176,151,50,.45)}
+.check-itens{border-top:1px solid var(--linha-2);padding:4px}
+.check-item{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 10px;border:0;background:none;color:var(--ivory);font:inherit;text-align:left;border-radius:8px;cursor:pointer}
+.check-item:hover{background:rgba(176,151,50,.08)}
+
+/* busca geral */
+.busca-btn{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 14px;padding:10px 12px;border:1px solid var(--linha-2);border-radius:10px;background:rgba(0,0,0,.15);color:var(--mute);font:inherit;cursor:pointer;text-align:left}
+.busca-btn:hover{border-color:var(--ouro);color:var(--ivory)}
+.busca-btn svg,#busca-m svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+#busca-m{display:grid;place-items:center}
+.mtop #busca-m{margin-left:auto}
+.busca-topo{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.busca-topo .search{flex:1;font-size:16px}
+.busca-res.carregando{opacity:.55}
+.busca-g{margin-bottom:14px}
+.busca-g .eyebrow{margin:0 0 6px 4px}
+.busca-item{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:12px;width:100%;padding:10px 12px;border:1px solid var(--linha-2);border-radius:10px;background:var(--panel);color:var(--ivory);font:inherit;text-align:left;cursor:pointer;margin-bottom:6px}
+.busca-item:hover{border-color:var(--ouro)}
+.busca-item .t{grid-column:1}.busca-item .s{grid-column:1}
+.busca-item .num{grid-column:2;grid-row:1 / span 2;align-self:center}

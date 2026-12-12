@@ -39,6 +39,14 @@ Outras pessoas da equipe entram por "Esqueci a senha". Para repetir a importaç�
 - **Calendário**: contas, parcelas, assinaturas e cobranças do mês.
 - Colunas novas são criadas sozinhas na partida (`ajustarColunas` em `lib/migrar.js`).
 
+## Estoque, custos e fechamento
+- **Ficha de custo** por modelo (`central_fichas`, chave = grupo|nome): o total vira o `custo_unitario` das variações.
+  Cada item de pedido guarda o custo do momento (`custo_unit`), e o pedido mostra a sobra. A calculadora puxa a ficha.
+- **Comprovantes** anexados (foto ou PDF, até 5 MB) ficam no MySQL (`central_arquivos`), servidos em `/api/arquivos/<id>`
+  só para quem está logado. Fotos são reduzidas no aparelho. Arquivos sem uso há 2 dias são apagados a cada 6 h.
+- **Fechamento do mês** (Relatórios → Fechar mês): confere pendências, grava `central_fechamentos` e baixa o PDF.
+- **Busca geral** (`central_buscar`): pedidos, estoque, contas, caixa, assinaturas e acertos; aceita #número e valor.
+
 ## Testes
 `npm test` roda as regras com um banco em memória (`test/memdb.js`). `node test/dev-server.js` abre o painel em
 http://localhost:8787 com dados de exemplo, sem MySQL.

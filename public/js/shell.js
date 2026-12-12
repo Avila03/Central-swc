@@ -1,4 +1,5 @@
 import { aoVivo, iniciarTempoReal, pintarStatus } from './aovivo.js';
+import { abrirBusca, botaoBusca } from './busca.js';
 import { viewCaixa } from './caixa.js';
 import { viewCalculadora } from './calculadora.js';
 import { viewContas } from './contas.js';
@@ -30,6 +31,7 @@ export function render() {
   <div class="shell">
     <aside class="side">
       <div class="marca">${LET()}<div class="eyebrow">Central · EST 2026</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div></div>
+      ${botaoBusca()}
       <nav class="menu">${TABS().map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k] || ''}${l}</button>`).join('')}</nav>
       <div class="notion"><div class="eyebrow" style="margin:0 0 6px 12px">Notion</div>
         <a href="${NOTION.organizacao}" target="_blank" rel="noopener">${ICON.notion}Organização<span>↗</span></a>
@@ -38,13 +40,14 @@ export function render() {
         <div class="e">${esc(state.user.email)}</div></div>
     </aside>
     <div>
-      <header class="mtop"><div class="b">${LET()}</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
+      <header class="mtop"><div class="b">${LET()}</div><div class="aovivo" data-st="${aoVivo.status}"><i></i><span>conectando</span></div><button class="iconbtn" id="busca-m" aria-label="Buscar">${ICON.busca}</button><button class="iconbtn" id="recarregar-m" aria-label="Atualizar">↻</button></header>
       <main class="main"><div class="wrap" id="view" aria-busy="true">${esqueleto(tab)}</div></main>
     </div>
   </div>
   <nav class="mnav">${MOBILE_TABS.map(([k, l]) => `<button data-tab="${k}" class="${ativo === k ? 'on' : ''}">${ICON[k]}${l}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => irPara(b.dataset.tab === 'dinheiro' ? 'caixa' : b.dataset.tab));
   $('#recarregar-m').onclick = () => renderView();
+  $('#abrir-busca').onclick = abrirBusca; $('#busca-m').onclick = abrirBusca;
   iniciarTempoReal(); pintarStatus();
   renderView();
   if (!['inicio', 'pedidos'].includes(tab)) carregarAvisos().catch(() => {});

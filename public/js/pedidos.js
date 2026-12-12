@@ -97,12 +97,15 @@ export const pillStatus = (s) => `<span class="pill ${s === 'Entregue' ? 'ok' : 
 
 export async function formPedido(id = null) {
   const [ri, rp] = await Promise.all([
-    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,preco_venda,categoria').order('nome').order('cor').order('tamanho'),
+    sb.from('central_itens').select('id,nome,cor,tamanho,quantidade,preco_venda,custo_unitario,categoria').order('nome').order('cor').order('tamanho'),
     id ? sb.from('central_pedidos').select('*, central_pedido_itens(*)').eq('id', id).single() : Promise.resolve({ data: null }),
   ]);
   if (ri.error) return erro(ri.error); if (rp.error) return erro(rp.error);
   const itens = ri.data, p = rp.data || { canal: 'Instagram', status: 'Aberto', data: hoje(), frete: 0, desconto: 0, central_pedido_itens: [] };
-  let linhas = (p.central_pedido_itens || []).map(x => ({ id: x.id, item_id: x.item_id || '', descricao: x.descricao, quantidade: x.quantidade, preco_unit: x.preco_unit }));
+  let linhas = (p.central_pedido_itens || []).map(x => ({ id: x.id, item_id: x.item_id || '', descricao: x.descricao, quantidade: x.quantidade, preco_unit: x.preco_unit, custo_unit: x.custo_unit }));
+  const original = Object.fromEntries((p.central_pedido_itens || []).map(x => [x.id, x]));
+  // custo da linha: o gravado na venda, se a peça não mudou; senão o custo atual do item (vem da ficha de custo)
+  const custoDe = (l) => { const a = l.id && original[l.id]; if (a && (a.item_id || '') === (l.item_id || '') && a.custo_unit != null) return Number(a.custo_unit); const it = itens.find(i => i.id === l.item_id); return it && it.custo_unitario != null ? Number(it.custo_unitario) : null; };
   if (!linhas.length) linhas.push({ item_id: '', descricao: '', quantidade: 1, preco_unit: '' });
   const vendaveis = itens.filter(i => i.categoria === 'Peça pronta').concat(itens.filter(i => i.categoria !== 'Peça pronta'));
   const optItens = (sel) => `<option value="">Item avulso (sem estoque)</option>` + vendaveis.map(i => `<option value="${i.id}" ${i.id === sel ? 'selected' : ''}>${esc(nomeItem(i))} (${num(i.quantidade)})</option>`).join('');
@@ -139,6 +142,7 @@ export async function formPedido(id = null) {
         <div class="field"><label>Desconto (R$)</label><input name="desconto" inputmode="decimal" value="${fmtIn(p.desconto)}"></div>
       </div>
       <div class="total"><span>Total</span><span id="tot">R$ 0,00</span></div>
+      <div class="small" id="lucro" style="text-align:right;margin-top:4px"></div>
       <div class="field" style="margin-top:12px"><label>Observações</label><textarea name="obs">${esc(p.obs)}</textarea></div>
       <p class="small mute">Peças ligadas a um item do estoque dão baixa automática. Cancelar o pedido devolve ao estoque.</p>
       <div class="actions">${id ? '<button type="button" class="btn danger" id="del">Excluir</button>' : ''}<button class="btn" type="submit">Salvar</button></div>
@@ -146,7 +150,17 @@ export async function formPedido(id = null) {
     </form>`, (el) => {
     const box = $('#linhas', el);
     const ler = () => { linhas = [...box.querySelectorAll('.oi')].map(r => ({ id: r.dataset.id || null, item_id: r.querySelector('[data-c=item_id]').value, descricao: r.querySelector('[data-c=descricao]').value, quantidade: r.querySelector('[data-c=quantidade]').value, preco_unit: r.querySelector('[data-c=preco_unit]').value })); };
-    const calc = () => { ler(); const f = $('#f', el); const t = linhas.reduce((s, l) => s + (toNum(l.quantidade) || 0) * (toNum(l.preco_unit) || 0), 0) + (toNum(f.frete.value) || 0) - (toNum(f.desconto.value) || 0); $('#tot', el).textContent = brl(t); return t; };
+    const calc = () => {
+      ler(); const f = $('#f', el);
+      const pecas = linhas.reduce((s, l) => s + (toNum(l.quantidade) || 0) * (toNum(l.preco_unit) || 0), 0), desc = toNum(f.desconto.value) || 0;
+      const t = pecas + (toNum(f.frete.value) || 0) - desc; $('#tot', el).textContent = brl(t);
+      const comPeca = linhas.filter(l => (toNum(l.quantidade) || 0) > 0 && (l.item_id || l.descricao.trim()));
+      const semCusto = comPeca.filter(l => custoDe(l) == null).length;
+      const custo = comPeca.reduce((s, l) => s + (toNum(l.quantidade) || 0) * (custoDe(l) || 0), 0), sobra = pecas - desc - custo;
+      $('#lucro', el).innerHTML = !comPeca.length || semCusto === comPeca.length ? '<span class="mute">Sem custo cadastrado nas peças: monte a ficha de custo do modelo no Estoque.</span>'
+        : `<span class="mute">Custo das peças ${brl(custo)} · </span><b class="${sobra < 0 ? 'erro' : 'ok'}">sobra ${brl(sobra)}</b>${pecas - desc > 0 ? ` <span class="mute">(${num(sobra / (pecas - desc) * 100)}%)</span>` : ''}<span class="mute"> · sem frete e taxas${semCusto ? ` · ${semCusto} peça(s) sem custo` : ''}</span>`;
+      return t;
+    };
     const bind = () => {
       box.querySelectorAll('.oi').forEach(r => {
         const sel = r.querySelector('[data-c=item_id]');
@@ -169,7 +183,7 @@ export async function formPedido(id = null) {
       const d = formData(e.target);
       const validas = linhas.map(l => {
         const it = itens.find(i => i.id === l.item_id);
-        return { id: l.id || null, item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0 };
+        return { id: l.id || null, item_id: it ? it.id : null, descricao: it ? nomeItem(it) : l.descricao.trim(), quantidade: toNum(l.quantidade), preco_unit: toNum(l.preco_unit) ?? 0, custo_unit: it ? custoDe(l) : null };
       }).filter(l => l.descricao && l.quantidade > 0);
       if (!validas.length) return toast('Adicione pelo menos uma peça');
       const reg = { data: d.data, canal: d.canal, status: d.status, atendimento: d.atendimento, cliente_nome: d.cliente_nome.trim() || null, cliente_contato: d.cliente_contato.trim() || null,
@@ -192,6 +206,7 @@ export async function formPedido(id = null) {
             if (a.descricao !== v.descricao) mud.descricao = v.descricao;
             if (Number(a.quantidade) !== Number(v.quantidade)) mud.quantidade = v.quantidade;
             if (Number(a.preco_unit) !== Number(v.preco_unit)) mud.preco_unit = v.preco_unit;
+            if ((a.custo_unit == null ? null : Number(a.custo_unit)) !== v.custo_unit) mud.custo_unit = v.custo_unit;
             if (Object.keys(mud).length) { const r = await sb.from('central_pedido_itens').update(mud).eq('id', v.id); if (r.error) throw r.error; }
           }
           const novos = validas.filter(v => !v.id || !antigos[v.id]).map(({ id: _, ...v }) => ({ ...v, pedido_id: id }));

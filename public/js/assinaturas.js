@@ -1,3 +1,4 @@
+import { campoComprovante } from './comprovante.js';
 // Assinaturas: cada serviço com seu ciclo e dia de cobrança. "Cobrou" lança no caixa
 // (ou vira compra do bolso dividida, se for no cartão de um sócio) e passa para a próxima data.
 import { $, CAT_SAIDA, FORMAS, brl, dataBR, erro, esc, fmtIn, hoje, sb, somarMeses, toNum, toast } from './core.js';
@@ -136,7 +137,7 @@ export function cobrarAssinatura(a, socios) {
         <div class="field"><label>Cobrado em</label><input name="data" type="date" required value="${a.proxima}"></div>
       </div>
       ${pagador ? '' : `<div class="field"><label>Forma</label><select name="forma"><option value="">—</option>${opts(FORMAS, a.forma_pagamento)}</select></div>`}
-      <div class="field"><label>Comprovante (link do Google Drive)</label><input name="comp" type="url" placeholder="https://drive.google.com/…"></div>
+      ${campoComprovante('comp', '')}
       <p class="small mute">Depois disso a próxima cobrança passa para ${dataBR(somarMeses(a.proxima, passo(a)))}.</p>
       <div class="actions"><button type="button" class="btn ghost" id="pular">Pular esta</button><button class="btn" type="submit">Confirmar cobrança</button></div>
     </form>`, (el) => {
